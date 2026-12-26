@@ -1,0 +1,6939 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>殘局破陣 — 象棋棋譜闖關遊戲</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Serif+TC:wght@900&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#e7f1ec; --panel:#ffffff; --panel2:#f2f8f5; --ink:#16332b; --muted:#4c6a61;
+  --teal:#0e7a66; --teal-dark:#0a5c4e; --gold:#e9a13b; --red:#c62828; --black:#263238;
+  --line:#cfe0d8; --warn-bg:#fff3e0; --warn-ink:#7a4a00; --good-bg:#e2f4e8; --good-ink:#14532d;
+  --shadow:0 10px 30px rgba(18,60,48,.14);
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#0f1f1a; --panel:#1a2f28; --panel2:#213a31; --ink:#eef7f2; --muted:#a9c4b9;
+    --teal:#2bb598; --teal-dark:#1d8a71; --line:#33524a; --warn-bg:#3d2f14; --warn-ink:#ffd9a0;
+    --good-bg:#173d27; --good-ink:#a7e8bd; --shadow:0 10px 30px rgba(0,0,0,.4); }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Noto Sans TC",system-ui,sans-serif;font-size:20px;line-height:1.55;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+button{font-family:inherit;cursor:pointer}
+.wrap{max-width:1180px;margin:0 auto;padding:14px 14px 28px}
+/* stage progress */
+.stages{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:10px;margin-bottom:14px}
+.stage-btn{min-height:56px;border:3px solid var(--line);background:var(--panel);color:var(--muted);
+  border-radius:16px;font-size:20px;font-weight:700;padding:6px 4px}
+.stage-btn .st{display:block;font-size:20px;line-height:1.2}
+.stage-btn.current{border-color:var(--teal);color:var(--ink);background:var(--panel2)}
+.stage-btn.solved{border-color:var(--gold);color:var(--ink)}
+.tool-btn{min-height:56px;min-width:56px;border:3px solid var(--line);background:var(--panel);
+  color:var(--ink);border-radius:16px;font-size:20px;font-weight:700;padding:6px 14px}
+.layout{display:grid;grid-template-columns:minmax(0,640px) minmax(320px,1fr);gap:20px;align-items:start}
+.board-card{grid-column:1;grid-row:1/span 2}
+.controls-card{grid-column:2;grid-row:2;background:var(--panel);border-radius:26px;padding:16px;box-shadow:var(--shadow)}
+.controls-card .message{margin-bottom:12px}
+.controls-card:has(.playback.on) #mainControls{display:none}
+.panel{grid-column:2;grid-row:1}
+.board-card{background:var(--panel);border-radius:26px;padding:12px;box-shadow:var(--shadow)}
+.board{position:relative;width:100%;aspect-ratio:9/10;border-radius:20px;overflow:hidden;container-type:inline-size;
+  background:linear-gradient(160deg,#fdf0cd,#f8dfa8 60%,#f3d18c);
+  border:5px solid #0e7a66;touch-action:manipulation}
+.board svg.lines{position:absolute;inset:0;width:100%;height:100%}
+.river{font-family:"Noto Serif TC",serif;font-weight:900;fill:#6d4c14;letter-spacing:.22em}
+.layer{position:absolute;inset:0}
+.piece{position:absolute;width:10.2%;aspect-ratio:1;transform:translate(-50%,-50%);
+  border-radius:50%;display:flex;align-items:center;justify-content:center;pointer-events:none;
+  font-family:"Noto Sans TC",system-ui,sans-serif;font-weight:900;
+  font-size:clamp(24px,6.7vw,44px);font-size:6.9cqw;line-height:1;
+  box-shadow:0 3px 7px rgba(90,60,10,.35);
+  transition:left .38s ease,top .38s ease,transform .18s ease,opacity .25s ease;z-index:3}
+.piece.red{color:#ffffff;background:#d40000;border:3px solid #a80000}
+.piece.black{color:#ffffff;background:#1c1c1e;border:3px solid #000000}
+.piece.selected{transform:translate(-50%,-58%) scale(1.1);box-shadow:0 12px 18px rgba(90,60,10,.4);z-index:5}
+.piece.selected::before{content:"";position:absolute;inset:-13%;border-radius:50%;border:4px solid var(--gold)}
+.piece.hinted{animation:hintPulse 1s ease-in-out infinite;z-index:5}
+.piece.hinted::before{content:"";position:absolute;inset:-16%;border-radius:22%;border:5px solid var(--teal)}
+@keyframes hintPulse{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-56%) scale(1.09)}}
+.piece.gone{opacity:0;transform:translate(-50%,-50%) scale(.4)}
+.dot{position:absolute;width:4.6%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);
+  background:rgba(14,122,102,.85);border:3px solid #fff;z-index:4;pointer-events:none;
+  box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.capture-ring{position:absolute;width:11.8%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);
+  border:5px dashed var(--red);z-index:4;pointer-events:none;animation:spinSlow 6s linear infinite}
+@keyframes spinSlow{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.last-mark{position:absolute;width:11.4%;aspect-ratio:1;transform:translate(-50%,-50%);z-index:2;pointer-events:none}
+.last-mark i{position:absolute;width:26%;height:26%;border:4px solid var(--gold)}
+.last-mark i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0;border-radius:8px 0 0 0}
+.last-mark i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0;border-radius:0 8px 0 0}
+.last-mark i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0;border-radius:0 0 0 8px}
+.last-mark i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0;border-radius:0 0 8px 0}
+.cell{position:absolute;width:10.3%;height:9.25%;transform:translate(-50%,-50%);
+  background:transparent;border:0;padding:0;z-index:6;border-radius:12px}
+.cell:focus-visible{outline:4px solid var(--teal);outline-offset:-4px}
+.arrow-layer{position:absolute;inset:0;width:100%;height:100%;z-index:7;pointer-events:none}
+.check-flash{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:8;
+  pointer-events:none;opacity:0}
+.check-flash span{font-family:"Noto Serif TC",serif;font-weight:900;font-size:clamp(44px,11vw,76px);
+  color:#fff;background:var(--red);border:5px solid #fff;border-radius:24px;padding:2px 34px 8px;
+  box-shadow:0 14px 34px rgba(0,0,0,.35);transform:rotate(-4deg)}
+.check-flash.show{animation:flashIn 1.15s ease forwards}
+@keyframes flashIn{0%{opacity:0;transform:scale(.7)}18%{opacity:1;transform:scale(1.05)}
+  30%{transform:scale(1)}78%{opacity:1}100%{opacity:0}}
+.confetti{position:absolute;top:-4%;width:12px;height:18px;border-radius:3px;z-index:9;pointer-events:none;
+  animation:fall 2.4s ease-in forwards}
+@keyframes fall{to{transform:translateY(1150%) rotate(720deg);opacity:.15}}
+/* side panel */
+.panel{background:var(--panel);border-radius:26px;padding:20px;box-shadow:var(--shadow)}
+.level-kicker{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+.chip{background:var(--panel2);border:2px solid var(--line);border-radius:999px;padding:2px 16px;
+  font-size:20px;font-weight:700}
+.chip.goal{background:var(--teal);border-color:var(--teal);color:#fff}
+.stars{color:var(--gold);font-size:24px;letter-spacing:2px}
+h1{font-size:34px;line-height:1.3;margin:4px 0 6px;font-weight:900}
+.desc{margin:0 0 14px;color:var(--muted)}
+.status{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px}
+.status div{background:var(--panel2);border:2px solid var(--line);border-radius:16px;
+  padding:8px 6px;text-align:center}
+.status b{display:block;font-size:24px;line-height:1.25}
+.status span{color:var(--muted);font-size:20px}
+.message{border-radius:16px;padding:14px 16px;margin-bottom:16px;min-height:96px;
+  background:var(--panel2);border:2px solid var(--line);font-size:21px}
+.message.warn{background:var(--warn-bg);border-color:var(--gold);color:var(--warn-ink)}
+.message.good{background:var(--good-bg);border-color:var(--teal);color:var(--good-ink)}
+.message b{font-size:22px}
+.controls{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.controls .wide{grid-column:span 1}
+.big-btn{min-height:60px;border-radius:16px;border:3px solid var(--line);background:var(--panel);
+  color:var(--ink);font-size:21px;font-weight:900;padding:8px 6px}
+.big-btn:active{transform:scale(.97)}
+.big-btn.primary{background:var(--teal);border-color:var(--teal);color:#fff}
+.big-btn:disabled{opacity:.45;cursor:not-allowed}
+.big-btn.pulse{animation:btnPulse 1s ease-in-out infinite;border-color:var(--gold)}
+@keyframes btnPulse{0%,100%{box-shadow:0 0 0 0 rgba(233,161,59,.0)}50%{box-shadow:0 0 0 7px rgba(233,161,59,.45)}}
+.playback{display:none;border:3px dashed var(--teal);border-radius:18px;padding:14px}
+.playback.on{display:block}
+.playback .controls{grid-template-columns:1fr 1fr}
+.playback p{margin:0 0 12px}
+.record{margin-top:18px}
+.record h2{font-size:22px;margin:0 0 8px}
+.record ol{margin:0;padding-left:1.4em;font-size:20px}
+.record li{margin:2px 0}
+.record .empty{color:var(--muted)}
+.bank-info{margin-top:16px;color:var(--muted);font-size:20px}
+/* modal */
+.modal-back{position:fixed;inset:0;background:rgba(10,30,24,.55);display:none;
+  align-items:center;justify-content:center;z-index:50;padding:18px}
+.modal-back.on{display:flex}
+.modal{background:var(--panel);color:var(--ink);border-radius:26px;padding:26px;max-width:520px;width:100%;
+  box-shadow:var(--shadow);text-align:center}
+.modal .big-emoji{font-size:64px;line-height:1.1}
+.modal h2{font-size:32px;margin:8px 0}
+.modal p{font-size:21px;margin:8px 0 18px}
+.modal .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.modal .row.one{grid-template-columns:1fr}
+@media (min-width:901px){
+  /* 桌面右欄壓緊一點，讓兩排操作按鈕同在首屏 */
+  .wrap{padding-top:10px}
+  .stages{margin-bottom:10px}
+  .panel{padding:16px 20px}
+  .desc{margin-bottom:10px}
+  .status{margin-bottom:10px}
+  .record{margin-top:12px}
+  .bank-info{margin-top:10px}
+  .controls-card{padding:14px 16px}
+  .controls-card .message{min-height:78px}
+  .controls-card .big-btn{min-height:56px}
+}
+@media (max-width:900px){
+  .layout{display:flex;flex-direction:column;gap:12px}
+  .board-card,.controls-card,.panel{width:100%}
+  /* 棋盤高度配合螢幕：階段列＋棋盤＋訊息＋操作按鈕要能同在首屏 */
+  .board-card{width:min(100%,max(270px,calc((100vh - 328px)*0.9)));
+    width:min(100%,max(270px,calc((100dvh - 328px)*0.9)));margin:0 auto}
+}
+@media (max-width:560px){
+  .wrap{padding:10px 8px 24px}
+  .stages{gap:8px;margin-bottom:8px}
+  .stage-btn{min-height:48px;font-size:18px;padding:4px 2px;white-space:nowrap}
+  .stage-btn .st{display:inline;font-size:19px}
+  .tool-btn{min-height:48px;min-width:48px;padding:6px 10px}
+  .board-card{padding:6px;border-radius:20px}
+  .controls-card{padding:10px;border-radius:20px}
+  .controls-card .message{min-height:80px;font-size:19px;padding:10px 12px;margin-bottom:10px}
+  .controls{gap:8px}
+  .big-btn{min-height:54px;font-size:19px;padding:6px 2px;white-space:nowrap}
+  .playback{padding:10px}
+  .playback p{margin-bottom:10px}
+  .panel{padding:16px 14px}
+  h1{font-size:30px}
+}
+@media (prefers-reduced-motion:reduce){
+  .piece{transition:none}.piece.hinted,.capture-ring,.big-btn.pulse{animation:none}
+  .check-flash.show{animation:none;opacity:0}.confetti{display:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="stages" aria-label="闖關進度">
+    <button class="stage-btn" id="stage0" type="button"></button>
+    <button class="stage-btn" id="stage1" type="button"></button>
+    <button class="stage-btn" id="stage2" type="button"></button>
+    <button class="tool-btn" id="soundBtn" type="button" aria-label="音效開關">🔊</button>
+  </nav>
+  <div class="layout">
+    <section class="board-card" aria-label="象棋棋盤">
+      <div class="board" id="board">
+        <svg class="lines" id="boardSvg" viewBox="0 0 900 1000" aria-hidden="true"></svg>
+        <div class="layer" id="markLayer"></div>
+        <div class="layer" id="pieceLayer"></div>
+        <div class="layer" id="dotLayer"></div>
+        <svg class="arrow-layer" id="arrowSvg" viewBox="0 0 900 1000" aria-hidden="true"></svg>
+        <div class="layer" id="cellLayer"></div>
+        <div class="check-flash" id="checkFlash"><span>將軍！</span></div>
+      </div>
+    </section>
+    <section class="controls-card" aria-label="操作">
+        <div class="message" id="message" aria-live="polite"></div>
+        <div class="controls" id="mainControls">
+          <button class="big-btn" id="undoBtn" type="button">↩ 悔棋</button>
+          <button class="big-btn" id="restartBtn" type="button">⟳ 重新開始</button>
+          <button class="big-btn" id="hintBtn" type="button">💡 提示一</button>
+          <button class="big-btn" id="solutionBtn" type="button">📖 公佈解法</button>
+          <button class="big-btn primary" id="nextBtn" type="button">下一關 ▶</button>
+          <button class="big-btn" id="newSetBtn" type="button">🎲 換一組</button>
+        </div>
+        <div class="playback" id="playbackBox">
+          <p><b>解法播放</b>　<span id="playbackProgress"></span></p>
+          <div class="controls">
+            <button class="big-btn" id="pbPrev" type="button">◀ 上一步</button>
+            <button class="big-btn primary" id="pbNext" type="button">下一步 ▶</button>
+            <button class="big-btn" id="pbAuto" type="button">▶ 自動播放</button>
+            <button class="big-btn" id="pbExit" type="button">結束播放</button>
+          </div>
+        </div>
+    </section>
+    <section class="panel">
+      <div class="level-kicker">
+        <span class="chip" id="levelChip">第 1 / 3 關</span>
+        <span class="chip" id="diffChip">入門</span>
+        <span class="stars" id="stars" aria-label="難度星級"></span>
+        <span class="chip goal" id="goalChip">目標：紅方 1 步連將殺</span>
+      </div>
+      <h1 id="levelTitle"></h1>
+      <p class="desc" id="levelDesc"></p>
+      <div class="status">
+        <div><b id="turnStat">紅方</b><span>輪到</span></div>
+        <div><b id="roundStat">1</b><span>回合</span></div>
+        <div><b id="stepStat">0 步</b><span>紅方已走</span></div>
+      </div>
+      <div class="record">
+        <h2>棋譜紀錄</h2>
+        <div id="recordBox"><span class="empty">尚未落子，紅方先行。</span></div>
+      </div>
+      <p class="bank-info">題庫共 90 關（入門、進階、挑戰各 30 關），每次開局各隨機抽 1 關。不限次重試、不計時，慢慢想。</p>
+    </section>
+  </div>
+</div>
+<div class="modal-back" id="modalBack" role="dialog" aria-modal="true">
+  <div class="modal" id="modalBox"></div>
+</div>
+<script>
+"use strict";
+/* ============================================================
+   殘局破陣 — 象棋棋譜闖關遊戲
+   【如何新增關卡】在下方 LEVELS 陣列最後一筆之後，照同樣格式加一筆：
+   { id:"E31", title:"自訂標題", difficulty:"入門", stars:1, targetSteps:1,
+     goal:"紅方1步連將殺", description:"局面說明",
+     initialBoard:[ 10 列字串，每列 9 格，"."=空格；
+       紅方大寫 K帥 A仕 B相 N傌 R俥 C炮 P兵；
+       黑方小寫 k將 a士 b象 n馬 r車 c砲 p卒；第 1 列是黑方底線 ],
+     hints:["第一段思路","第二段說明","第三段說明"],
+     solution:[ {side:"red",from:[x,y],to:[x,y],notation:"俥五進一",explanation:"解說"},
+                {side:"black", ...}, ... ] }
+   座標 x:0~8（左到右）、y:0~9（上到下，黑方在上、紅方在下）。
+   targetSteps = 紅方連將殺步數（入門1、進階2、挑戰3），
+   solution 依序含紅、黑交替著法，最後一著為紅方絕殺。
+   ============================================================ */
+var LEVELS = [
+  {
+    "id": "E01",
+    "title": "兵臨城下・城門",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在中宮深處，紅方傌、兵已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      "....k.P..",
+      ".........",
+      "......N..",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "小兵過河賽俥，貼身將軍最難躲，看看兵能逼到哪裡。",
+      "畫面會框出要動的紅子——先動兵。",
+      "箭頭會指出落點，這一步的記譜是「兵三平四」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          6,
+          0
+        ],
+        "to": [
+          5,
+          0
+        ],
+        "notation": "兵三平四",
+        "explanation": "兵三平四——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E02",
+    "title": "掛角馬・城門",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在左宮深處，紅方傌、俥已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      "...k.....",
+      "R...N....",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "....K...."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌五退七」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          2,
+          2
+        ],
+        "notation": "傌五退七",
+        "explanation": "傌五退七——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E03",
+    "title": "橫車掃宮・城門",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在中宮深處，紅方兵、俥已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      "....k....",
+      ".........",
+      "....P..R.",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥二進二」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          7,
+          2
+        ],
+        "to": [
+          7,
+          0
+        ],
+        "notation": "俥二進二",
+        "explanation": "俥二進二——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E04",
+    "title": "炮打宮門・城門",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在左宮深處，紅方炮、俥已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      "...k.....",
+      ".........",
+      ".........",
+      ".....R...",
+      ".........",
+      ".........",
+      "...C.....",
+      ".........",
+      ".........",
+      "....K...."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥四平六」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          5,
+          3
+        ],
+        "to": [
+          3,
+          3
+        ],
+        "notation": "俥四平六",
+        "explanation": "俥四平六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E05",
+    "title": "臥槽馬・城門",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在右宮，紅方傌、傌已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      ".........",
+      "...N.k...",
+      ".........",
+      ".........",
+      "..N......",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "....K...."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌七進六」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          2,
+          4
+        ],
+        "to": [
+          3,
+          2
+        ],
+        "notation": "傌七進六",
+        "explanation": "傌七進六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E06",
+    "title": "臥槽馬・春雷",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在右宮深處，紅方傌、傌已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      ".....k...",
+      ".........",
+      ".........",
+      "..N...N..",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "....K...."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌七進六」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          2,
+          3
+        ],
+        "to": [
+          3,
+          1
+        ],
+        "notation": "傌七進六",
+        "explanation": "傌七進六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E07",
+    "title": "臥槽馬・樓台",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在中宮深處，紅方傌、傌已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      "....k....",
+      ".........",
+      "..N.N....",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌五進三」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          4,
+          2
+        ],
+        "to": [
+          6,
+          1
+        ],
+        "notation": "傌五進三",
+        "explanation": "傌五進三——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E08",
+    "title": "鐵門栓・城門",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在左宮門口，紅方炮、俥已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      "........R",
+      ".........",
+      "...k.C...",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "....K...."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥一平六」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          8,
+          0
+        ],
+        "to": [
+          3,
+          0
+        ],
+        "notation": "俥一平六",
+        "explanation": "俥一平六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E09",
+    "title": "雙車錯・城門",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在中宮，紅方俥、俥已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      ".........",
+      "....k....",
+      ".........",
+      "...R.....",
+      "......R..",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥三平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          6,
+          4
+        ],
+        "to": [
+          4,
+          4
+        ],
+        "notation": "俥三平五",
+        "explanation": "俥三平五——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E10",
+    "title": "馬後炮・城門",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在左宮，紅方炮、傌已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      ".........",
+      "..Nk.....",
+      ".........",
+      ".........",
+      "...C.....",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌七退六」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          2,
+          1
+        ],
+        "to": [
+          3,
+          3
+        ],
+        "notation": "傌七退六",
+        "explanation": "傌七退六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E11",
+    "title": "兵臨城下・春雷",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在左宮深處，紅方傌、兵已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      ".P.k.....",
+      ".........",
+      ".....N...",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".....A...",
+      "....K...."
+    ],
+    "hints": [
+      "小兵過河賽俥，貼身將軍最難躲，看看兵能逼到哪裡。",
+      "畫面會框出要動的紅子——先動兵。",
+      "箭頭會指出落點，這一步的記譜是「兵八平七」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          1,
+          0
+        ],
+        "to": [
+          2,
+          0
+        ],
+        "notation": "兵八平七",
+        "explanation": "兵八平七——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E12",
+    "title": "掛角馬・春雷",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在右宮門口，紅方傌、傌已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      ".........",
+      ".........",
+      ".....k.N.",
+      ".........",
+      ".........",
+      ".........",
+      ".....N...",
+      ".........",
+      ".....A...",
+      "....K...."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌四進三」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          5,
+          6
+        ],
+        "to": [
+          6,
+          4
+        ],
+        "notation": "傌四進三",
+        "explanation": "傌四進三——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E13",
+    "title": "橫車掃宮・春雷",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在中宮深處，紅方炮、兵、俥已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      "....k....",
+      "...P.....",
+      ".........",
+      "..R.C....",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥七進三」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          2,
+          3
+        ],
+        "to": [
+          2,
+          0
+        ],
+        "notation": "俥七進三",
+        "explanation": "俥七進三——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E14",
+    "title": "橫車掃宮・樓台",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在中宮深處，紅方傌、俥已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      "....k.r..",
+      "......R..",
+      ".........",
+      "...N.....",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥三進一」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          6,
+          1
+        ],
+        "to": [
+          6,
+          0
+        ],
+        "notation": "俥三進一",
+        "explanation": "俥三進一——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E15",
+    "title": "重炮壓宮・城門",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在中宮深處，紅方炮、炮、傌已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      "....k....",
+      ".......N.",
+      "...C.....",
+      "....C....",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "炮要隔山打，先數清楚炮架在哪裡，再決定落點。",
+      "畫面會框出要動的紅子——先動炮。",
+      "箭頭會指出落點，這一步的記譜是「炮六平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          3,
+          2
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "炮六平五",
+        "explanation": "炮六平五——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E16",
+    "title": "重炮壓宮・春雷",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在中宮門口，紅方炮、炮已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      ".........",
+      ".........",
+      "....ka...",
+      "....C....",
+      ".........",
+      "..C......",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "炮要隔山打，先數清楚炮架在哪裡，再決定落點。",
+      "畫面會框出要動的紅子——先動炮。",
+      "箭頭會指出落點，這一步的記譜是「炮七平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          2,
+          5
+        ],
+        "to": [
+          4,
+          5
+        ],
+        "notation": "炮七平五",
+        "explanation": "炮七平五——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E17",
+    "title": "鐵門栓・春雷",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在中宮門口，紅方傌、俥已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      ".........",
+      "....a....",
+      "....k....",
+      ".NR......",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥七平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          2,
+          3
+        ],
+        "to": [
+          4,
+          3
+        ],
+        "notation": "俥七平五",
+        "explanation": "俥七平五——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E18",
+    "title": "鐵門栓・樓台",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在左宮，紅方兵、俥已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      ".........",
+      "...k.....",
+      ".........",
+      "...P.....",
+      ".........",
+      "...R.....",
+      ".........",
+      ".........",
+      "...A.....",
+      "....K...."
+    ],
+    "hints": [
+      "小兵過河賽俥，貼身將軍最難躲，看看兵能逼到哪裡。",
+      "畫面會框出要動的紅子——先動兵。",
+      "箭頭會指出落點，這一步的記譜是「兵六平七」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          3,
+          3
+        ],
+        "to": [
+          2,
+          3
+        ],
+        "notation": "兵六平七",
+        "explanation": "兵六平七——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E19",
+    "title": "鐵門栓・竹林",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在左宮深處，紅方炮、兵、俥已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      "...k.P...",
+      "......C..",
+      ".........",
+      ".R.......",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "....K...."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥八平六」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          1,
+          3
+        ],
+        "to": [
+          3,
+          3
+        ],
+        "notation": "俥八平六",
+        "explanation": "俥八平六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E20",
+    "title": "雙車錯・春雷",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在右宮深處，紅方俥、俥已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      ".....k..r",
+      ".......R.",
+      ".........",
+      ".........",
+      "........R",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥一進四」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          8,
+          4
+        ],
+        "to": [
+          8,
+          0
+        ],
+        "notation": "俥一進四",
+        "explanation": "俥一進四——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E21",
+    "title": "雙車錯・樓台",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在右宮深處，紅方炮、俥、俥已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      ".....k...",
+      ".........",
+      "....R....",
+      ".........",
+      "..R......",
+      ".........",
+      ".....C...",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥七平四」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          2,
+          4
+        ],
+        "to": [
+          5,
+          4
+        ],
+        "notation": "俥七平四",
+        "explanation": "俥七平四——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E22",
+    "title": "雙車錯・竹林",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在中宮門口，紅方炮、俥、俥已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      ".........",
+      ".........",
+      "....k....",
+      "..R......",
+      ".....R...",
+      "....C....",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥七平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          2,
+          3
+        ],
+        "to": [
+          4,
+          3
+        ],
+        "notation": "俥七平五",
+        "explanation": "俥七平五——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E23",
+    "title": "馬後炮・春雷",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在右宮門口，紅方炮、傌、俥已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      ".........",
+      "....R....",
+      ".....k...",
+      ".....N...",
+      "........C",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "炮要隔山打，先數清楚炮架在哪裡，再決定落點。",
+      "畫面會框出要動的紅子——先動炮。",
+      "箭頭會指出落點，這一步的記譜是「炮一平四」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          8,
+          4
+        ],
+        "to": [
+          5,
+          4
+        ],
+        "notation": "炮一平四",
+        "explanation": "炮一平四——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E24",
+    "title": "馬後炮・樓台",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在中宮門口，紅方炮、傌已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      ".........",
+      ".........",
+      "...ak....",
+      ".........",
+      ".........",
+      "....N....",
+      ".C.......",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "炮要隔山打，先數清楚炮架在哪裡，再決定落點。",
+      "畫面會框出要動的紅子——先動炮。",
+      "箭頭會指出落點，這一步的記譜是「炮八平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          1,
+          6
+        ],
+        "to": [
+          4,
+          6
+        ],
+        "notation": "炮八平五",
+        "explanation": "炮八平五——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E25",
+    "title": "馬後炮・竹林",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在中宮深處，紅方炮、炮、傌已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      "....k....",
+      "..C......",
+      "....N....",
+      ".........",
+      ".........",
+      "........C",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "炮要隔山打，先數清楚炮架在哪裡，再決定落點。",
+      "畫面會框出要動的紅子——先動炮。",
+      "箭頭會指出落點，這一步的記譜是「炮一平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          8,
+          5
+        ],
+        "to": [
+          4,
+          5
+        ],
+        "notation": "炮一平五",
+        "explanation": "炮一平五——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E26",
+    "title": "悶宮炮・城門",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在左宮，紅方炮、炮已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      "...a.....",
+      "...k.....",
+      "..C......",
+      ".........",
+      "...p.....",
+      ".........",
+      "........C",
+      ".........",
+      ".........",
+      "....K...."
+    ],
+    "hints": [
+      "炮要隔山打，先數清楚炮架在哪裡，再決定落點。",
+      "畫面會框出要動的紅子——先動炮。",
+      "箭頭會指出落點，這一步的記譜是「炮一平六」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          8,
+          6
+        ],
+        "to": [
+          3,
+          6
+        ],
+        "notation": "炮一平六",
+        "explanation": "炮一平六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E27",
+    "title": "炮打宮門・春雷",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在左宮，紅方炮、炮已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      ".........",
+      "...k.....",
+      ".......C.",
+      "...p.....",
+      ".........",
+      ".......C.",
+      ".........",
+      ".........",
+      "...A.....",
+      "....K...."
+    ],
+    "hints": [
+      "炮要隔山打，先數清楚炮架在哪裡，再決定落點。",
+      "畫面會框出要動的紅子——先動炮。",
+      "箭頭會指出落點，這一步的記譜是「後炮平六」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          7,
+          5
+        ],
+        "to": [
+          3,
+          5
+        ],
+        "notation": "後炮平六",
+        "explanation": "後炮平六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E28",
+    "title": "重炮壓宮・樓台",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在右宮，紅方炮、炮、傌已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      ".....a...",
+      ".....k...",
+      ".........",
+      "...N...C.",
+      ".....C...",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "炮要隔山打，先數清楚炮架在哪裡，再決定落點。",
+      "畫面會框出要動的紅子——先動炮。",
+      "箭頭會指出落點，這一步的記譜是「炮二平四」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          7,
+          3
+        ],
+        "to": [
+          5,
+          3
+        ],
+        "notation": "炮二平四",
+        "explanation": "炮二平四——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E29",
+    "title": "鐵門栓・書聲",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在中宮，紅方炮、傌、俥已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      ".....N...",
+      "....k....",
+      ".........",
+      ".........",
+      ".R..n....",
+      "...C.....",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥八平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          1,
+          4
+        ],
+        "to": [
+          4,
+          4
+        ],
+        "notation": "俥八平五",
+        "explanation": "俥八平五——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "E30",
+    "title": "鐵門栓・蛇島",
+    "difficulty": "入門",
+    "stars": 1,
+    "targetSteps": 1,
+    "goal": "紅方1步連將殺",
+    "description": "黑將在中宮，紅方傌、兵、俥已布好殺網。找出唯一一步，將軍絕殺。",
+    "initialBoard": [
+      ".....P...",
+      "....k....",
+      "....N....",
+      "....R....",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "....A....",
+      ".....K..."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌五退七」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          4,
+          2
+        ],
+        "to": [
+          2,
+          3
+        ],
+        "notation": "傌五退七",
+        "explanation": "傌五退七——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M01",
+    "title": "兵臨城下・梅林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮深處，宮門大開。紅方傌、兵、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      "....k....",
+      "..R......",
+      ".........",
+      "....P.N..",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥七進一」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          2,
+          1
+        ],
+        "to": [
+          2,
+          0
+        ],
+        "notation": "俥七進一",
+        "explanation": "俥七進一——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          0
+        ],
+        "to": [
+          4,
+          1
+        ],
+        "notation": "將五進一",
+        "explanation": "將五進一——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          4,
+          3
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "兵五進一",
+        "explanation": "兵五進一——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M02",
+    "title": "掛角馬・梅林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮深處，宮門大開。紅方炮、傌、傌要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      "....kN...",
+      ".........",
+      ".........",
+      ".........",
+      ".......C.",
+      "..N......",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "炮要隔山打，先數清楚炮架在哪裡，再決定落點。",
+      "畫面會框出要動的紅子——先動炮。",
+      "箭頭會指出落點，這一步的記譜是「炮二進四」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          7,
+          4
+        ],
+        "to": [
+          7,
+          0
+        ],
+        "notation": "炮二進四",
+        "explanation": "炮二進四——炮隔炮架打將，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          0
+        ],
+        "to": [
+          4,
+          1
+        ],
+        "notation": "將五進一",
+        "explanation": "將五進一——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          2,
+          5
+        ],
+        "to": [
+          3,
+          3
+        ],
+        "notation": "傌七進六",
+        "explanation": "傌七進六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M03",
+    "title": "掛角馬・松林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮深處，宮門大開。紅方傌、兵、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      "....k....",
+      ".........",
+      "...P.....",
+      ".........",
+      "...N..R..",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥三平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          6,
+          4
+        ],
+        "to": [
+          4,
+          4
+        ],
+        "notation": "俥三平五",
+        "explanation": "俥三平五——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          0
+        ],
+        "to": [
+          3,
+          0
+        ],
+        "notation": "將五平四",
+        "explanation": "將五平四——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          3,
+          4
+        ],
+        "to": [
+          2,
+          2
+        ],
+        "notation": "傌六進七",
+        "explanation": "傌六進七——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M04",
+    "title": "橫車掃宮・梅林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在右宮深處，有車護衛。紅方傌、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      ".....kN.R",
+      ".........",
+      ".........",
+      "......r..",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌三退二」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          6,
+          0
+        ],
+        "to": [
+          7,
+          2
+        ],
+        "notation": "傌三退二",
+        "explanation": "傌三退二——傌踏宮門，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          6,
+          3
+        ],
+        "to": [
+          6,
+          0
+        ],
+        "notation": "車七退三",
+        "explanation": "車七退三——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          8,
+          0
+        ],
+        "to": [
+          6,
+          0
+        ],
+        "notation": "俥一平三",
+        "explanation": "俥一平三——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M05",
+    "title": "橫車掃宮・松林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在右宮深處，有士護衛。紅方傌、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      ".....k...",
+      "....a....",
+      ".........",
+      ".R....N..",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "....K...."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥八進三」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          1,
+          3
+        ],
+        "to": [
+          1,
+          0
+        ],
+        "notation": "俥八進三",
+        "explanation": "俥八進三——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          3,
+          0
+        ],
+        "notation": "士五退四",
+        "explanation": "士五退四——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          1,
+          0
+        ],
+        "to": [
+          3,
+          0
+        ],
+        "notation": "俥八平六",
+        "explanation": "俥八平六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M06",
+    "title": "橫車掃宮・茶香",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在右宮門口，有馬護衛。紅方傌、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      ".........",
+      ".......n.",
+      ".....k...",
+      "........N",
+      "...R.....",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌一進二」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          8,
+          3
+        ],
+        "to": [
+          7,
+          1
+        ],
+        "notation": "傌一進二",
+        "explanation": "傌一進二——吃掉黑馬，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          5,
+          2
+        ],
+        "to": [
+          5,
+          1
+        ],
+        "notation": "將六退一",
+        "explanation": "將六退一——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          3,
+          4
+        ],
+        "to": [
+          3,
+          1
+        ],
+        "notation": "俥六進三",
+        "explanation": "俥六進三——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M07",
+    "title": "炮打宮門・梅林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在右宮，宮門大開。紅方炮、炮、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      "........C",
+      ".....k...",
+      ".......C.",
+      "...R.....",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥六進二」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          3,
+          3
+        ],
+        "to": [
+          3,
+          1
+        ],
+        "notation": "俥六進二",
+        "explanation": "俥六進二——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          5,
+          1
+        ],
+        "to": [
+          5,
+          2
+        ],
+        "notation": "將六進一",
+        "explanation": "將六進一——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          8,
+          0
+        ],
+        "to": [
+          8,
+          2
+        ],
+        "notation": "炮一退二",
+        "explanation": "炮一退二——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M08",
+    "title": "重炮壓宮・梅林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮，宮門大開。紅方炮、炮、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      ".........",
+      "....k....",
+      ".........",
+      ".........",
+      "......C..",
+      "..R..C...",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥七平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          2,
+          5
+        ],
+        "to": [
+          4,
+          5
+        ],
+        "notation": "俥七平五",
+        "explanation": "俥七平五——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          5,
+          1
+        ],
+        "notation": "將五平六",
+        "explanation": "將五平六——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          6,
+          4
+        ],
+        "to": [
+          5,
+          4
+        ],
+        "notation": "炮三平四",
+        "explanation": "炮三平四——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M09",
+    "title": "重炮壓宮・松林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮門口，宮門大開。紅方炮、炮、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      ".........",
+      ".........",
+      "....k....",
+      "...R.....",
+      ".......C.",
+      ".........",
+      "...C.....",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥六平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          3,
+          3
+        ],
+        "to": [
+          4,
+          3
+        ],
+        "notation": "俥六平五",
+        "explanation": "俥六平五——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          2
+        ],
+        "to": [
+          3,
+          2
+        ],
+        "notation": "將五平四",
+        "explanation": "將五平四——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          7,
+          4
+        ],
+        "to": [
+          3,
+          4
+        ],
+        "notation": "炮二平六",
+        "explanation": "炮二平六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M10",
+    "title": "鐵門栓・梅林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮，宮門大開。紅方傌、兵、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      ".........",
+      "....kN...",
+      ".....P...",
+      ".........",
+      ".........",
+      "...R.....",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "小兵過河賽俥，貼身將軍最難躲，看看兵能逼到哪裡。",
+      "畫面會框出要動的紅子——先動兵。",
+      "箭頭會指出落點，這一步的記譜是「兵四平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          5,
+          2
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "兵四平五",
+        "explanation": "兵四平五——兵貼身將軍，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "將五進一",
+        "explanation": "將五進一——黑方吃子應將，以為化解，卻仍在紅方連將的殺網之中。"
+      },
+      {
+        "side": "red",
+        "from": [
+          3,
+          5
+        ],
+        "to": [
+          4,
+          5
+        ],
+        "notation": "俥六平五",
+        "explanation": "俥六平五——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M11",
+    "title": "鐵門栓・松林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮，宮門大開。紅方傌、兵、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      ".........",
+      "....kN...",
+      ".........",
+      "....P....",
+      ".........",
+      "...R.....",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "小兵過河賽俥，貼身將軍最難躲，看看兵能逼到哪裡。",
+      "畫面會框出要動的紅子——先動兵。",
+      "箭頭會指出落點，這一步的記譜是「兵五進一」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          4,
+          3
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "兵五進一",
+        "explanation": "兵五進一——兵貼身將軍，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "將五進一",
+        "explanation": "將五進一——黑方吃子應將，以為化解，卻仍在紅方連將的殺網之中。"
+      },
+      {
+        "side": "red",
+        "from": [
+          3,
+          5
+        ],
+        "to": [
+          4,
+          5
+        ],
+        "notation": "俥六平五",
+        "explanation": "俥六平五——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M12",
+    "title": "鐵門栓・茶香",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮，宮門大開。紅方炮、兵、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      ".........",
+      "....k....",
+      ".....P.C.",
+      ".........",
+      ".........",
+      ".........",
+      "R........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "小兵過河賽俥，貼身將軍最難躲，看看兵能逼到哪裡。",
+      "畫面會框出要動的紅子——先動兵。",
+      "箭頭會指出落點，這一步的記譜是「兵四進一」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          5,
+          2
+        ],
+        "to": [
+          5,
+          1
+        ],
+        "notation": "兵四進一",
+        "explanation": "兵四進一——兵貼身將軍，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          3,
+          1
+        ],
+        "notation": "將五平四",
+        "explanation": "將五平四——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          0,
+          6
+        ],
+        "to": [
+          3,
+          6
+        ],
+        "notation": "俥九平六",
+        "explanation": "俥九平六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M13",
+    "title": "馬後炮・梅林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在左宮深處，宮門大開。紅方炮、傌、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      "...k.....",
+      "..N.....R",
+      ".........",
+      ".........",
+      ".........",
+      ".....C...",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌七退五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          2,
+          1
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "傌七退五",
+        "explanation": "傌七退五——傌踏宮門，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          3,
+          0
+        ],
+        "to": [
+          4,
+          0
+        ],
+        "notation": "將四平五",
+        "explanation": "將四平五——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          5,
+          5
+        ],
+        "to": [
+          4,
+          5
+        ],
+        "notation": "炮四平五",
+        "explanation": "炮四平五——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M14",
+    "title": "馬後炮・松林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮門口，宮門大開。紅方炮、傌、兵要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      ".........",
+      ".........",
+      "....k....",
+      "...N.P...",
+      ".........",
+      ".........",
+      "......C..",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "小兵過河賽俥，貼身將軍最難躲，看看兵能逼到哪裡。",
+      "畫面會框出要動的紅子——先動兵。",
+      "箭頭會指出落點，這一步的記譜是「兵四進一」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          5,
+          3
+        ],
+        "to": [
+          5,
+          2
+        ],
+        "notation": "兵四進一",
+        "explanation": "兵四進一——兵貼身將軍，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          2
+        ],
+        "to": [
+          3,
+          2
+        ],
+        "notation": "將五平四",
+        "explanation": "將五平四——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          6,
+          6
+        ],
+        "to": [
+          3,
+          6
+        ],
+        "notation": "炮三平六",
+        "explanation": "炮三平六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M15",
+    "title": "大刀剜心・梅林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮深處，有士護衛。紅方炮、俥、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      "...ak....",
+      ".....R...",
+      ".R.......",
+      "....C....",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥八平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          1,
+          2
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "俥八平五",
+        "explanation": "俥八平五——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          3,
+          0
+        ],
+        "to": [
+          4,
+          1
+        ],
+        "notation": "士四進五",
+        "explanation": "士四進五——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          4,
+          2
+        ],
+        "to": [
+          4,
+          1
+        ],
+        "notation": "俥五進一",
+        "explanation": "俥五進一——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M16",
+    "title": "炮打宮門・松林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在右宮門口，宮門大開。紅方炮、兵、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      ".........",
+      ".........",
+      ".....k...",
+      ".........",
+      "....P.R..",
+      "......C..",
+      ".........",
+      ".........",
+      "....A....",
+      "...K....."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥三平四」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          6,
+          4
+        ],
+        "to": [
+          5,
+          4
+        ],
+        "notation": "俥三平四",
+        "explanation": "俥三平四——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          5,
+          2
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "將六平五",
+        "explanation": "將六平五——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          6,
+          5
+        ],
+        "to": [
+          4,
+          5
+        ],
+        "notation": "炮三平五",
+        "explanation": "炮三平五——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M17",
+    "title": "臥槽馬・梅林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮深處，有士護衛。紅方炮、傌、傌要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      "....k....",
+      ".N.......",
+      "...a.....",
+      "......N..",
+      "....C....",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌三進五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          6,
+          3
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "傌三進五",
+        "explanation": "傌三進五——傌踏宮門，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          3,
+          2
+        ],
+        "to": [
+          4,
+          1
+        ],
+        "notation": "士四退五",
+        "explanation": "士四退五——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          4,
+          2
+        ],
+        "to": [
+          6,
+          1
+        ],
+        "notation": "傌五進三",
+        "explanation": "傌五進三——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M18",
+    "title": "臥槽馬・松林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在左宮門口，有砲護衛。紅方炮、傌、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      "...C.....",
+      "....c....",
+      "...k.....",
+      ".........",
+      ".........",
+      ".N.......",
+      ".R.......",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥八平六」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          1,
+          6
+        ],
+        "to": [
+          3,
+          6
+        ],
+        "notation": "俥八平六",
+        "explanation": "俥八平六——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          3,
+          2
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "將四平五",
+        "explanation": "將四平五——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          1,
+          5
+        ],
+        "to": [
+          2,
+          3
+        ],
+        "notation": "傌八進七",
+        "explanation": "傌八進七——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M19",
+    "title": "重炮壓宮・茶香",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮，宮門大開。紅方炮、炮、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      ".........",
+      "....k....",
+      ".........",
+      "..R......",
+      ".....C...",
+      "...C.....",
+      ".........",
+      ".........",
+      "....A....",
+      ".....K..."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥七平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          2,
+          3
+        ],
+        "to": [
+          4,
+          3
+        ],
+        "notation": "俥七平五",
+        "explanation": "俥七平五——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          3,
+          1
+        ],
+        "notation": "將五平四",
+        "explanation": "將五平四——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          5,
+          4
+        ],
+        "to": [
+          3,
+          4
+        ],
+        "notation": "炮四平六",
+        "explanation": "炮四平六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M20",
+    "title": "鐵門栓・燕巢",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在左宮門口，有車護衛。紅方炮、傌、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      ".........",
+      ".........",
+      "...k.....",
+      "..N......",
+      "....C....",
+      "......r..",
+      "......R..",
+      ".........",
+      ".........",
+      "....K...."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥三平六」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          6,
+          6
+        ],
+        "to": [
+          3,
+          6
+        ],
+        "notation": "俥三平六",
+        "explanation": "俥三平六——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          6,
+          5
+        ],
+        "to": [
+          3,
+          5
+        ],
+        "notation": "車七平四",
+        "explanation": "車七平四——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          3,
+          6
+        ],
+        "to": [
+          3,
+          5
+        ],
+        "notation": "俥六進一",
+        "explanation": "俥六進一——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M21",
+    "title": "雙車錯・梅林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮，有士護衛。紅方俥、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      ".........",
+      "....k....",
+      "...a.R...",
+      "...R.....",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "....A....",
+      "...K....."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥六平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          3,
+          3
+        ],
+        "to": [
+          4,
+          3
+        ],
+        "notation": "俥六平五",
+        "explanation": "俥六平五——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          3,
+          1
+        ],
+        "notation": "將五平四",
+        "explanation": "將五平四——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          5,
+          2
+        ],
+        "to": [
+          3,
+          2
+        ],
+        "notation": "俥四平六",
+        "explanation": "俥四平六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M22",
+    "title": "雙車錯・松林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮深處，有士、象護衛。紅方俥、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      "....k.b.R",
+      "....aR...",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥一平三」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          8,
+          0
+        ],
+        "to": [
+          6,
+          0
+        ],
+        "notation": "俥一平三",
+        "explanation": "俥一平三——吃掉黑象，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          5,
+          0
+        ],
+        "notation": "士五退六",
+        "explanation": "士五退六——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          6,
+          0
+        ],
+        "to": [
+          5,
+          0
+        ],
+        "notation": "俥三平四",
+        "explanation": "俥三平四——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M23",
+    "title": "馬後炮・茶香",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮，宮門大開。紅方炮、傌、傌要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      ".........",
+      "....k.N..",
+      ".....N...",
+      ".........",
+      ".........",
+      ".....C...",
+      ".........",
+      ".........",
+      "....A....",
+      ".....K..."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌四退六」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          5,
+          2
+        ],
+        "to": [
+          3,
+          3
+        ],
+        "notation": "傌四退六",
+        "explanation": "傌四退六——傌踏宮門，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          3,
+          1
+        ],
+        "notation": "將五平四",
+        "explanation": "將五平四——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          5,
+          5
+        ],
+        "to": [
+          3,
+          5
+        ],
+        "notation": "炮四平六",
+        "explanation": "炮四平六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M24",
+    "title": "掛角馬・茶香",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮，有士護衛。紅方傌、兵、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      "......P..",
+      "....k....",
+      ".....a...",
+      ".......R.",
+      ".........",
+      ".......N.",
+      ".........",
+      ".........",
+      "....A....",
+      "...K....."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥二平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          7,
+          3
+        ],
+        "to": [
+          4,
+          3
+        ],
+        "notation": "俥二平五",
+        "explanation": "俥二平五——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          5,
+          1
+        ],
+        "notation": "將五平六",
+        "explanation": "將五平六——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          7,
+          5
+        ],
+        "to": [
+          6,
+          3
+        ],
+        "notation": "傌二進三",
+        "explanation": "傌二進三——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M25",
+    "title": "棄炮引將・梅林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮深處，有士護衛。紅方炮、俥、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      "...Ck....",
+      ".........",
+      ".....a...",
+      ".R.......",
+      ".....R...",
+      ".........",
+      ".........",
+      ".........",
+      "....A....",
+      ".....K..."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥八平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          1,
+          3
+        ],
+        "to": [
+          4,
+          3
+        ],
+        "notation": "俥八平五",
+        "explanation": "俥八平五——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          0
+        ],
+        "to": [
+          3,
+          0
+        ],
+        "notation": "將五平四",
+        "explanation": "將五平四——黑方吃子應將，以為化解，卻仍在紅方連將的殺網之中。"
+      },
+      {
+        "side": "red",
+        "from": [
+          5,
+          4
+        ],
+        "to": [
+          3,
+          4
+        ],
+        "notation": "俥四平六",
+        "explanation": "俥四平六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M26",
+    "title": "棄車開路・梅林",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在左宮深處，有士、士護衛。紅方俥、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      "...k.a...",
+      "....a....",
+      "..R....R.",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".....A...",
+      "....K...."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥二平六」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          7,
+          2
+        ],
+        "to": [
+          3,
+          2
+        ],
+        "notation": "俥二平六",
+        "explanation": "俥二平六——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          3,
+          2
+        ],
+        "notation": "士五進四",
+        "explanation": "士五進四——黑方吃子應將，以為化解，卻仍在紅方連將的殺網之中。"
+      },
+      {
+        "side": "red",
+        "from": [
+          2,
+          2
+        ],
+        "to": [
+          3,
+          2
+        ],
+        "notation": "俥七平六",
+        "explanation": "俥七平六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M27",
+    "title": "炮打宮門・茶香",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮深處，有車護衛。紅方炮、炮、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      "RC..k....",
+      "...r.....",
+      "...C.....",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "....A....",
+      ".....K..."
+    ],
+    "hints": [
+      "炮要隔山打，先數清楚炮架在哪裡，再決定落點。",
+      "畫面會框出要動的紅子——先動炮。",
+      "箭頭會指出落點，這一步的記譜是「炮八退九」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          1,
+          0
+        ],
+        "to": [
+          1,
+          9
+        ],
+        "notation": "炮八退九",
+        "explanation": "炮八退九——炮隔炮架打將，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          0
+        ],
+        "to": [
+          4,
+          1
+        ],
+        "notation": "將五進一",
+        "explanation": "將五進一——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          1,
+          9
+        ],
+        "to": [
+          4,
+          9
+        ],
+        "notation": "炮八平五",
+        "explanation": "炮八平五——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M28",
+    "title": "臥槽馬・茶香",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮深處，有士護衛。紅方炮、傌、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      "....ka...",
+      "......C..",
+      ".........",
+      ".....N...",
+      ".........",
+      ".....R...",
+      ".........",
+      ".........",
+      "....A....",
+      "...K....."
+    ],
+    "hints": [
+      "炮要隔山打，先數清楚炮架在哪裡，再決定落點。",
+      "畫面會框出要動的紅子——先動炮。",
+      "箭頭會指出落點，這一步的記譜是「炮三進一」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          6,
+          1
+        ],
+        "to": [
+          6,
+          0
+        ],
+        "notation": "炮三進一",
+        "explanation": "炮三進一——炮隔炮架打將，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          5,
+          0
+        ],
+        "to": [
+          4,
+          1
+        ],
+        "notation": "士六進五",
+        "explanation": "士六進五——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          5,
+          3
+        ],
+        "to": [
+          6,
+          1
+        ],
+        "notation": "傌四進三",
+        "explanation": "傌四進三——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M29",
+    "title": "雙車錯・茶香",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在右宮，有象、車護衛。紅方炮、俥、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      "......b..",
+      "R.r..k.C.",
+      ".........",
+      ".........",
+      ".........",
+      "......R..",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥九平七」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          0,
+          1
+        ],
+        "to": [
+          2,
+          1
+        ],
+        "notation": "俥九平七",
+        "explanation": "俥九平七——吃掉黑車，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          5,
+          1
+        ],
+        "to": [
+          5,
+          2
+        ],
+        "notation": "將六進一",
+        "explanation": "將六進一——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          6,
+          5
+        ],
+        "to": [
+          6,
+          2
+        ],
+        "notation": "俥三進三",
+        "explanation": "俥三進三——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "M30",
+    "title": "雙車錯・燕巢",
+    "difficulty": "進階",
+    "stars": 2,
+    "targetSteps": 2,
+    "goal": "紅方2步連將殺",
+    "description": "黑將在中宮，有馬、車護衛。紅方俥、俥要連將兩步：第一步逼黑方應將，第二步封死退路。",
+    "initialBoard": [
+      ".........",
+      "....k....",
+      ".........",
+      ".........",
+      "...Rr....",
+      "...R.n...",
+      ".........",
+      ".........",
+      "....A....",
+      ".....K..."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「前俥平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          3,
+          4
+        ],
+        "to": [
+          4,
+          4
+        ],
+        "notation": "前俥平五",
+        "explanation": "前俥平五——吃掉黑車，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          5,
+          1
+        ],
+        "notation": "將五平六",
+        "explanation": "將五平六——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          3,
+          5
+        ],
+        "to": [
+          5,
+          5
+        ],
+        "notation": "俥六平四",
+        "explanation": "俥六平四——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H01",
+    "title": "鐵門栓・白鶴",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在中宮門口，車層層護衛。紅方傌、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      ".........",
+      ".........",
+      "....k....",
+      ".........",
+      ".......r.",
+      ".N....R..",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌八進七」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          1,
+          5
+        ],
+        "to": [
+          2,
+          3
+        ],
+        "notation": "傌八進七",
+        "explanation": "傌八進七——傌踏宮門，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          2
+        ],
+        "to": [
+          3,
+          2
+        ],
+        "notation": "將五平四",
+        "explanation": "將五平四——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          6,
+          5
+        ],
+        "to": [
+          3,
+          5
+        ],
+        "notation": "俥三平六",
+        "explanation": "俥三平六——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          7,
+          4
+        ],
+        "to": [
+          3,
+          4
+        ],
+        "notation": "車八平四",
+        "explanation": "車八平四——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          3,
+          5
+        ],
+        "to": [
+          3,
+          4
+        ],
+        "notation": "俥六進一",
+        "explanation": "俥六進一——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H02",
+    "title": "雙車錯・白鶴",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在中宮門口，車層層護衛。紅方俥、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      ".R.......",
+      ".........",
+      "....k....",
+      "..r......",
+      ".........",
+      ".R.......",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「前俥平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          1,
+          0
+        ],
+        "to": [
+          4,
+          0
+        ],
+        "notation": "前俥平五",
+        "explanation": "前俥平五——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          2
+        ],
+        "to": [
+          5,
+          2
+        ],
+        "notation": "將五平六",
+        "explanation": "將五平六——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          1,
+          5
+        ],
+        "to": [
+          5,
+          5
+        ],
+        "notation": "俥八平四",
+        "explanation": "俥八平四——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          2,
+          3
+        ],
+        "to": [
+          5,
+          3
+        ],
+        "notation": "車三平六",
+        "explanation": "車三平六——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          5,
+          5
+        ],
+        "to": [
+          5,
+          3
+        ],
+        "notation": "俥四進二",
+        "explanation": "俥四進二——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H03",
+    "title": "兵臨城下・茶香",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在右宮深處，士層層護衛。紅方炮、兵、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      "...a.k...",
+      "...P.....",
+      "..C......",
+      ".......R.",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥二平四」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          7,
+          3
+        ],
+        "to": [
+          5,
+          3
+        ],
+        "notation": "俥二平四",
+        "explanation": "俥二平四——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          5,
+          0
+        ],
+        "to": [
+          4,
+          0
+        ],
+        "notation": "將六平五",
+        "explanation": "將六平五——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          2,
+          2
+        ],
+        "to": [
+          2,
+          0
+        ],
+        "notation": "炮七進二",
+        "explanation": "炮七進二——炮隔炮架打將，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          3,
+          0
+        ],
+        "to": [
+          4,
+          1
+        ],
+        "notation": "士四進五",
+        "explanation": "士四進五——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          3,
+          1
+        ],
+        "to": [
+          3,
+          0
+        ],
+        "notation": "兵六進一",
+        "explanation": "兵六進一——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H04",
+    "title": "棄炮引將・茶香",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在中宮深處，車層層護衛。紅方炮、傌、俥要連將三步，途中可能要棄子引將，一步都不能鬆。",
+    "initialBoard": [
+      "....k....",
+      ".....C...",
+      "......r..",
+      "..R......",
+      ".......N.",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥七進三」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          2,
+          3
+        ],
+        "to": [
+          2,
+          0
+        ],
+        "notation": "俥七進三",
+        "explanation": "俥七進三——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          0
+        ],
+        "to": [
+          4,
+          1
+        ],
+        "notation": "將五進一",
+        "explanation": "將五進一——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          7,
+          4
+        ],
+        "to": [
+          6,
+          2
+        ],
+        "notation": "傌二進三",
+        "explanation": "傌二進三——吃掉黑車，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          5,
+          1
+        ],
+        "notation": "將五平六",
+        "explanation": "將五平六——黑方吃子應將，以為化解，卻仍在紅方連將的殺網之中。"
+      },
+      {
+        "side": "red",
+        "from": [
+          2,
+          0
+        ],
+        "to": [
+          5,
+          0
+        ],
+        "notation": "俥七平四",
+        "explanation": "俥七平四——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H05",
+    "title": "棄馬引將・茶香",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在右宮，車層層護衛。紅方傌、俥要連將三步，途中可能要棄子引將，一步都不能鬆。",
+    "initialBoard": [
+      ".........",
+      ".....k...",
+      ".........",
+      ".....r...",
+      "...RN....",
+      ".........",
+      ".........",
+      ".........",
+      "...A.....",
+      "....K...."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌五進三」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          4,
+          4
+        ],
+        "to": [
+          6,
+          3
+        ],
+        "notation": "傌五進三",
+        "explanation": "傌五進三——傌踏宮門，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          5,
+          3
+        ],
+        "to": [
+          6,
+          3
+        ],
+        "notation": "車六平七",
+        "explanation": "車六平七——黑方吃子應將，以為化解，卻仍在紅方連將的殺網之中。"
+      },
+      {
+        "side": "red",
+        "from": [
+          3,
+          4
+        ],
+        "to": [
+          5,
+          4
+        ],
+        "notation": "俥六平四",
+        "explanation": "俥六平四——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          6,
+          3
+        ],
+        "to": [
+          5,
+          3
+        ],
+        "notation": "車七平六",
+        "explanation": "車七平六——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          5,
+          4
+        ],
+        "to": [
+          5,
+          3
+        ],
+        "notation": "俥四進一",
+        "explanation": "俥四進一——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H06",
+    "title": "橫車掃宮・白鶴",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在中宮門口，砲、砲層層護衛。紅方傌、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      ".........",
+      ".........",
+      "c...k....",
+      ".........",
+      ".R.......",
+      "....cN...",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌四進三」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          5,
+          5
+        ],
+        "to": [
+          6,
+          3
+        ],
+        "notation": "傌四進三",
+        "explanation": "傌四進三——傌踏宮門，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          2
+        ],
+        "to": [
+          5,
+          2
+        ],
+        "notation": "將五平六",
+        "explanation": "將五平六——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          1,
+          4
+        ],
+        "to": [
+          1,
+          2
+        ],
+        "notation": "俥八進二",
+        "explanation": "俥八進二——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          5
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "砲五退三",
+        "explanation": "砲五退三——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          1,
+          2
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "俥八平五",
+        "explanation": "俥八平五——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H07",
+    "title": "炮打宮門・白鶴",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在左宮深處，士層層護衛。紅方炮、兵、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      "...k.....",
+      ".........",
+      "...a.....",
+      "..P...R..",
+      ".........",
+      ".......C.",
+      ".........",
+      ".........",
+      ".........",
+      "....K...."
+    ],
+    "hints": [
+      "炮要隔山打，先數清楚炮架在哪裡，再決定落點。",
+      "畫面會框出要動的紅子——先動炮。",
+      "箭頭會指出落點，這一步的記譜是「炮二平六」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          7,
+          5
+        ],
+        "to": [
+          3,
+          5
+        ],
+        "notation": "炮二平六",
+        "explanation": "炮二平六——炮隔炮架打將，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          3,
+          2
+        ],
+        "to": [
+          4,
+          1
+        ],
+        "notation": "士四退五",
+        "explanation": "士四退五——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          2,
+          3
+        ],
+        "to": [
+          3,
+          3
+        ],
+        "notation": "兵七平六",
+        "explanation": "兵七平六——兵貼身將軍，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          3,
+          2
+        ],
+        "notation": "士五進四",
+        "explanation": "士五進四——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          3,
+          3
+        ],
+        "to": [
+          3,
+          2
+        ],
+        "notation": "兵六進一",
+        "explanation": "兵六進一——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H08",
+    "title": "鐵門栓・蜂房",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在中宮深處，馬層層護衛。紅方傌、傌、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      "...Nkn...",
+      ".........",
+      ".........",
+      "..R......",
+      "....N....",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌五進四」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          4,
+          4
+        ],
+        "to": [
+          5,
+          2
+        ],
+        "notation": "傌五進四",
+        "explanation": "傌五進四——傌踏宮門，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          0
+        ],
+        "to": [
+          4,
+          1
+        ],
+        "notation": "將五進一",
+        "explanation": "將五進一——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          2,
+          3
+        ],
+        "to": [
+          4,
+          3
+        ],
+        "notation": "俥七平五",
+        "explanation": "俥七平五——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          5,
+          0
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "馬六進五",
+        "explanation": "馬六進五——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          4,
+          3
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "俥五進一",
+        "explanation": "俥五進一——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H09",
+    "title": "鐵門栓・溪聲",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在中宮，士層層護衛。紅方炮、兵、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      ".....a...",
+      "....k....",
+      ".R.P.....",
+      ".........",
+      ".........",
+      ".........",
+      "..C......",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "小兵過河賽俥，貼身將軍最難躲，看看兵能逼到哪裡。",
+      "畫面會框出要動的紅子——先動兵。",
+      "箭頭會指出落點，這一步的記譜是「兵六平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          3,
+          2
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "兵六平五",
+        "explanation": "兵六平五——兵貼身將軍，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          5,
+          1
+        ],
+        "notation": "將五平六",
+        "explanation": "將五平六——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          4,
+          2
+        ],
+        "to": [
+          5,
+          2
+        ],
+        "notation": "兵五平四",
+        "explanation": "兵五平四——兵貼身將軍，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          5,
+          1
+        ],
+        "to": [
+          4,
+          1
+        ],
+        "notation": "將六平五",
+        "explanation": "將六平五——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          1,
+          2
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "俥八平五",
+        "explanation": "俥八平五——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H10",
+    "title": "鐵門栓・雪山",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在中宮深處，士層層護衛。紅方傌、傌、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      ".N..k....",
+      "....a....",
+      ".........",
+      "...N.....",
+      "R........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌六進七」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          3,
+          3
+        ],
+        "to": [
+          2,
+          1
+        ],
+        "notation": "傌六進七",
+        "explanation": "傌六進七——傌踏宮門，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          0
+        ],
+        "to": [
+          3,
+          0
+        ],
+        "notation": "將五平四",
+        "explanation": "將五平四——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          0,
+          4
+        ],
+        "to": [
+          3,
+          4
+        ],
+        "notation": "俥九平六",
+        "explanation": "俥九平六——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          3,
+          2
+        ],
+        "notation": "士五進四",
+        "explanation": "士五進四——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          3,
+          4
+        ],
+        "to": [
+          3,
+          2
+        ],
+        "notation": "俥六進二",
+        "explanation": "俥六進二——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H11",
+    "title": "雙車錯・蜂房",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在中宮，砲、馬層層護衛。紅方俥、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      ".........",
+      "....k..n.",
+      "......R..",
+      ".........",
+      ".........",
+      ".....c.R.",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥二進四」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          7,
+          5
+        ],
+        "to": [
+          7,
+          1
+        ],
+        "notation": "俥二進四",
+        "explanation": "俥二進四——吃掉黑馬，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          4,
+          0
+        ],
+        "notation": "將五退一",
+        "explanation": "將五退一——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          6,
+          2
+        ],
+        "to": [
+          6,
+          0
+        ],
+        "notation": "俥三進二",
+        "explanation": "俥三進二——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          5,
+          5
+        ],
+        "to": [
+          5,
+          0
+        ],
+        "notation": "砲六退五",
+        "explanation": "砲六退五——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          6,
+          0
+        ],
+        "to": [
+          5,
+          0
+        ],
+        "notation": "俥三平四",
+        "explanation": "俥三平四——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H12",
+    "title": "雙車錯・溪聲",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在左宮深處，馬、馬層層護衛。紅方俥、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      "...k.....",
+      ".........",
+      "...nR....",
+      ".........",
+      ".R.......",
+      ".....n...",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥五平六」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          4,
+          2
+        ],
+        "to": [
+          3,
+          2
+        ],
+        "notation": "俥五平六",
+        "explanation": "俥五平六——吃掉黑馬，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          3,
+          0
+        ],
+        "to": [
+          4,
+          0
+        ],
+        "notation": "將四平五",
+        "explanation": "將四平五——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          1,
+          4
+        ],
+        "to": [
+          4,
+          4
+        ],
+        "notation": "俥八平五",
+        "explanation": "俥八平五——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          0
+        ],
+        "to": [
+          5,
+          0
+        ],
+        "notation": "將五平六",
+        "explanation": "將五平六——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          3,
+          2
+        ],
+        "to": [
+          5,
+          2
+        ],
+        "notation": "俥六平四",
+        "explanation": "俥六平四——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H13",
+    "title": "雙車錯・雪山",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在中宮深處，象層層護衛。紅方炮、俥、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      "....k....",
+      ".........",
+      "....b....",
+      "..R......",
+      "...R.....",
+      "........C",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "炮要隔山打，先數清楚炮架在哪裡，再決定落點。",
+      "畫面會框出要動的紅子——先動炮。",
+      "箭頭會指出落點，這一步的記譜是「炮一平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          8,
+          5
+        ],
+        "to": [
+          4,
+          5
+        ],
+        "notation": "炮一平五",
+        "explanation": "炮一平五——炮隔炮架打將，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          2
+        ],
+        "to": [
+          6,
+          0
+        ],
+        "notation": "象五退七",
+        "explanation": "象五退七——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          2,
+          3
+        ],
+        "to": [
+          4,
+          3
+        ],
+        "notation": "俥七平五",
+        "explanation": "俥七平五——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          6,
+          0
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "象七進五",
+        "explanation": "象七進五——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          4,
+          3
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "俥五進一",
+        "explanation": "俥五進一——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H14",
+    "title": "雙車錯・泉聲",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在右宮，士層層護衛。紅方炮、俥、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      ".........",
+      ".....k...",
+      "....Ra...",
+      "..R......",
+      ".........",
+      "........C",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "炮要隔山打，先數清楚炮架在哪裡，再決定落點。",
+      "畫面會框出要動的紅子——先動炮。",
+      "箭頭會指出落點，這一步的記譜是「炮一平四」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          8,
+          5
+        ],
+        "to": [
+          5,
+          5
+        ],
+        "notation": "炮一平四",
+        "explanation": "炮一平四——炮隔炮架打將，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          5,
+          2
+        ],
+        "to": [
+          4,
+          1
+        ],
+        "notation": "士六退五",
+        "explanation": "士六退五——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          2,
+          3
+        ],
+        "to": [
+          5,
+          3
+        ],
+        "notation": "俥七平四",
+        "explanation": "俥七平四——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          5,
+          2
+        ],
+        "notation": "士五進六",
+        "explanation": "士五進六——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          5,
+          3
+        ],
+        "to": [
+          5,
+          2
+        ],
+        "notation": "俥四進一",
+        "explanation": "俥四進一——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H15",
+    "title": "馬後炮・白鶴",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在中宮深處，士層層護衛。紅方炮、傌、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      "....k.NR.",
+      ".........",
+      ".....a...",
+      ".........",
+      "..C......",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌三退四」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          6,
+          0
+        ],
+        "to": [
+          5,
+          2
+        ],
+        "notation": "傌三退四",
+        "explanation": "傌三退四——吃掉黑士，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          0
+        ],
+        "to": [
+          4,
+          1
+        ],
+        "notation": "將五進一",
+        "explanation": "將五進一——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          5,
+          2
+        ],
+        "to": [
+          3,
+          3
+        ],
+        "notation": "傌四退六",
+        "explanation": "傌四退六——傌踏宮門，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          3,
+          1
+        ],
+        "notation": "將五平四",
+        "explanation": "將五平四——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          2,
+          4
+        ],
+        "to": [
+          3,
+          4
+        ],
+        "notation": "炮七平六",
+        "explanation": "炮七平六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H16",
+    "title": "馬後炮・蜂房",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在中宮門口，士層層護衛。紅方炮、傌、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      ".........",
+      ".........",
+      "....ka...",
+      ".....R...",
+      ".N.......",
+      "......C..",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥四進一」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          5,
+          3
+        ],
+        "to": [
+          5,
+          2
+        ],
+        "notation": "俥四進一",
+        "explanation": "俥四進一——吃掉黑士，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          2
+        ],
+        "to": [
+          4,
+          1
+        ],
+        "notation": "將五退一",
+        "explanation": "將五退一——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          1,
+          4
+        ],
+        "to": [
+          3,
+          3
+        ],
+        "notation": "傌八進六",
+        "explanation": "傌八進六——傌踏宮門，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          3,
+          1
+        ],
+        "notation": "將五平四",
+        "explanation": "將五平四——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          6,
+          5
+        ],
+        "to": [
+          3,
+          5
+        ],
+        "notation": "炮三平六",
+        "explanation": "炮三平六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H17",
+    "title": "棄炮引將・白鶴",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在中宮，士、卒層層護衛。紅方炮、俥、俥要連將三步，途中可能要棄子引將，一步都不能鬆。",
+    "initialBoard": [
+      ".....a...",
+      "....k....",
+      ".........",
+      ".........",
+      ".....p...",
+      "..C....R.",
+      "......R..",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥三平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          6,
+          6
+        ],
+        "to": [
+          4,
+          6
+        ],
+        "notation": "俥三平五",
+        "explanation": "俥三平五——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          5,
+          1
+        ],
+        "notation": "將五平六",
+        "explanation": "將五平六——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          2,
+          5
+        ],
+        "to": [
+          5,
+          5
+        ],
+        "notation": "炮七平四",
+        "explanation": "炮七平四——炮隔炮架打將，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          5,
+          4
+        ],
+        "to": [
+          5,
+          5
+        ],
+        "notation": "卒六進一",
+        "explanation": "卒六進一——黑方吃子應將，以為化解，卻仍在紅方連將的殺網之中。"
+      },
+      {
+        "side": "red",
+        "from": [
+          7,
+          5
+        ],
+        "to": [
+          5,
+          5
+        ],
+        "notation": "俥二平四",
+        "explanation": "俥二平四——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H18",
+    "title": "橫車掃宮・竹林",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在中宮，士、車層層護衛。紅方傌、兵、俥要連將三步，途中可能要棄子引將，一步都不能鬆。",
+    "initialBoard": [
+      ".........",
+      ".NP.k.r..",
+      "...a.R...",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "小兵過河賽俥，貼身將軍最難躲，看看兵能逼到哪裡。",
+      "畫面會框出要動的紅子——先動兵。",
+      "箭頭會指出落點，這一步的記譜是「兵七平六」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          2,
+          1
+        ],
+        "to": [
+          3,
+          1
+        ],
+        "notation": "兵七平六",
+        "explanation": "兵七平六——兵貼身將軍，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          3,
+          1
+        ],
+        "notation": "將五平四",
+        "explanation": "將五平四——黑方吃子應將，以為化解，卻仍在紅方連將的殺網之中。"
+      },
+      {
+        "side": "red",
+        "from": [
+          1,
+          1
+        ],
+        "to": [
+          2,
+          3
+        ],
+        "notation": "傌八退七",
+        "explanation": "傌八退七——傌踏宮門，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          3,
+          1
+        ],
+        "to": [
+          3,
+          0
+        ],
+        "notation": "將四退一",
+        "explanation": "將四退一——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          5,
+          2
+        ],
+        "to": [
+          5,
+          0
+        ],
+        "notation": "俥四進二",
+        "explanation": "俥四進二——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H19",
+    "title": "橫車掃宮・蜂房",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在右宮，象、馬層層護衛。紅方傌、傌、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      "......bn.",
+      ".....k..N",
+      ".........",
+      ".........",
+      "......N..",
+      "..R......",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌三進五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          6,
+          4
+        ],
+        "to": [
+          4,
+          3
+        ],
+        "notation": "傌三進五",
+        "explanation": "傌三進五——傌踏宮門，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          5,
+          1
+        ],
+        "to": [
+          4,
+          1
+        ],
+        "notation": "將六平五",
+        "explanation": "將六平五——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          8,
+          1
+        ],
+        "to": [
+          6,
+          0
+        ],
+        "notation": "傌一進三",
+        "explanation": "傌一進三——吃掉黑象，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          4,
+          0
+        ],
+        "notation": "將五退一",
+        "explanation": "將五退一——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          2,
+          5
+        ],
+        "to": [
+          2,
+          0
+        ],
+        "notation": "俥七進五",
+        "explanation": "俥七進五——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H20",
+    "title": "臥槽馬・白鶴",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在中宮深處，車層層護衛。紅方炮、傌、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      "....k....",
+      ".........",
+      "....N..C.",
+      "....r....",
+      ".....R...",
+      ".........",
+      ".........",
+      ".........",
+      "....A....",
+      ".....K..."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌五進三」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          4,
+          2
+        ],
+        "to": [
+          6,
+          1
+        ],
+        "notation": "傌五進三",
+        "explanation": "傌五進三——傌踏宮門，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          0
+        ],
+        "to": [
+          4,
+          1
+        ],
+        "notation": "將五進一",
+        "explanation": "將五進一——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          5,
+          4
+        ],
+        "to": [
+          5,
+          1
+        ],
+        "notation": "俥四進三",
+        "explanation": "俥四進三——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          4,
+          0
+        ],
+        "notation": "將五退一",
+        "explanation": "將五退一——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          5,
+          1
+        ],
+        "to": [
+          3,
+          1
+        ],
+        "notation": "俥四平六",
+        "explanation": "俥四平六——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H21",
+    "title": "鐵門栓・泉聲",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在中宮門口，砲、馬層層護衛。紅方傌、兵、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      ".........",
+      ".........",
+      "....kN...",
+      "...cn....",
+      "....P....",
+      "..R......",
+      ".........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "小兵過河賽俥，貼身將軍最難躲，看看兵能逼到哪裡。",
+      "畫面會框出要動的紅子——先動兵。",
+      "箭頭會指出落點，這一步的記譜是「兵五進一」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          4,
+          4
+        ],
+        "to": [
+          4,
+          3
+        ],
+        "notation": "兵五進一",
+        "explanation": "兵五進一——吃掉黑馬，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          2
+        ],
+        "to": [
+          3,
+          2
+        ],
+        "notation": "將五平四",
+        "explanation": "將五平四——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          4,
+          3
+        ],
+        "to": [
+          3,
+          3
+        ],
+        "notation": "兵五平六",
+        "explanation": "兵五平六——吃掉黑砲，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          3,
+          2
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "將四平五",
+        "explanation": "將四平五——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          2,
+          5
+        ],
+        "to": [
+          4,
+          5
+        ],
+        "notation": "俥七平五",
+        "explanation": "俥七平五——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H22",
+    "title": "雙車錯・歸雁",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在中宮門口，馬、車層層護衛。紅方俥、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      ".........",
+      ".........",
+      "....k....",
+      "..R......",
+      "...r.R...",
+      "..n......",
+      ".........",
+      ".........",
+      "....A....",
+      ".....K..."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥七平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          2,
+          3
+        ],
+        "to": [
+          4,
+          3
+        ],
+        "notation": "俥七平五",
+        "explanation": "俥七平五——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          2
+        ],
+        "to": [
+          3,
+          2
+        ],
+        "notation": "將五平四",
+        "explanation": "將五平四——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          5,
+          4
+        ],
+        "to": [
+          3,
+          4
+        ],
+        "notation": "俥四平六",
+        "explanation": "俥四平六——吃掉黑車，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          2,
+          5
+        ],
+        "to": [
+          3,
+          3
+        ],
+        "notation": "馬三退四",
+        "explanation": "馬三退四——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          3,
+          4
+        ],
+        "to": [
+          3,
+          3
+        ],
+        "notation": "俥六進一",
+        "explanation": "俥六進一——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H23",
+    "title": "馬後炮・溪聲",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在右宮，車、車層層護衛。紅方炮、傌、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      ".R......r",
+      ".....k...",
+      ".......r.",
+      ".....N...",
+      "........C",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌四進二」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          5,
+          3
+        ],
+        "to": [
+          7,
+          2
+        ],
+        "notation": "傌四進二",
+        "explanation": "傌四進二——吃掉黑車，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          5,
+          1
+        ],
+        "to": [
+          4,
+          1
+        ],
+        "notation": "將六平五",
+        "explanation": "將六平五——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          7,
+          2
+        ],
+        "to": [
+          5,
+          3
+        ],
+        "notation": "傌二退四",
+        "explanation": "傌二退四——傌踏宮門，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          5,
+          1
+        ],
+        "notation": "將五平六",
+        "explanation": "將五平六——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          8,
+          4
+        ],
+        "to": [
+          5,
+          4
+        ],
+        "notation": "炮一平四",
+        "explanation": "炮一平四——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H24",
+    "title": "棄炮引將・竹林",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在中宮，士、士、卒層層護衛。紅方炮、俥、俥要連將三步，途中可能要棄子引將，一步都不能鬆。",
+    "initialBoard": [
+      "...a.....",
+      "....k....",
+      "...a.....",
+      ".....p.R.",
+      "......C..",
+      ".......R.",
+      ".........",
+      ".........",
+      ".........",
+      "...K....."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「後俥平五」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          7,
+          5
+        ],
+        "to": [
+          4,
+          5
+        ],
+        "notation": "後俥平五",
+        "explanation": "後俥平五——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          5,
+          1
+        ],
+        "notation": "將五平六",
+        "explanation": "將五平六——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          6,
+          4
+        ],
+        "to": [
+          5,
+          4
+        ],
+        "notation": "炮三平四",
+        "explanation": "炮三平四——炮隔炮架打將，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          5,
+          3
+        ],
+        "to": [
+          5,
+          4
+        ],
+        "notation": "卒六進一",
+        "explanation": "卒六進一——黑方吃子應將，以為化解，卻仍在紅方連將的殺網之中。"
+      },
+      {
+        "side": "red",
+        "from": [
+          7,
+          3
+        ],
+        "to": [
+          5,
+          3
+        ],
+        "notation": "俥二平四",
+        "explanation": "俥二平四——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H25",
+    "title": "橫車掃宮・溪聲",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在左宮，馬、車、車層層護衛。紅方炮、兵、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      ".........",
+      "...kCP.nR",
+      ".........",
+      "...r.....",
+      ".........",
+      "......r..",
+      ".........",
+      ".........",
+      ".........",
+      "....K...."
+    ],
+    "hints": [
+      "炮要隔山打，先數清楚炮架在哪裡，再決定落點。",
+      "畫面會框出要動的紅子——先動炮。",
+      "箭頭會指出落點，這一步的記譜是「炮五平二」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          7,
+          1
+        ],
+        "notation": "炮五平二",
+        "explanation": "炮五平二——吃掉黑馬，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          6,
+          5
+        ],
+        "to": [
+          6,
+          1
+        ],
+        "notation": "車七退四",
+        "explanation": "車七退四——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          5,
+          1
+        ],
+        "to": [
+          6,
+          1
+        ],
+        "notation": "兵四平三",
+        "explanation": "兵四平三——吃掉黑車，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          3,
+          1
+        ],
+        "to": [
+          3,
+          2
+        ],
+        "notation": "將四進一",
+        "explanation": "將四進一——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          8,
+          1
+        ],
+        "to": [
+          8,
+          2
+        ],
+        "notation": "俥一退一",
+        "explanation": "俥一退一——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H26",
+    "title": "橫車掃宮・雪山",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在左宮門口，士、砲、馬層層護衛。紅方傌、兵、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      "n..a.....",
+      ".........",
+      ".P.k.....",
+      "...N.....",
+      ".......c.",
+      ".........",
+      "R........",
+      ".........",
+      ".........",
+      ".....K..."
+    ],
+    "hints": [
+      "小兵過河賽俥，貼身將軍最難躲，看看兵能逼到哪裡。",
+      "畫面會框出要動的紅子——先動兵。",
+      "箭頭會指出落點，這一步的記譜是「兵八平七」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          1,
+          2
+        ],
+        "to": [
+          2,
+          2
+        ],
+        "notation": "兵八平七",
+        "explanation": "兵八平七——兵貼身將軍，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          3,
+          2
+        ],
+        "to": [
+          3,
+          1
+        ],
+        "notation": "將四退一",
+        "explanation": "將四退一——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          0,
+          6
+        ],
+        "to": [
+          0,
+          1
+        ],
+        "notation": "俥九進五",
+        "explanation": "俥九進五——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          0,
+          0
+        ],
+        "to": [
+          2,
+          1
+        ],
+        "notation": "馬一進三",
+        "explanation": "馬一進三——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          0,
+          1
+        ],
+        "to": [
+          2,
+          1
+        ],
+        "notation": "俥九平七",
+        "explanation": "俥九平七——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H27",
+    "title": "臥槽馬・竹林",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在中宮深處，士、士層層護衛。紅方傌、傌、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      "...ak....",
+      ".........",
+      "...a.....",
+      "...NN....",
+      ".....R...",
+      ".........",
+      ".........",
+      ".........",
+      "....A....",
+      ".....K..."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥四進四」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          5,
+          4
+        ],
+        "to": [
+          5,
+          0
+        ],
+        "notation": "俥四進四",
+        "explanation": "俥四進四——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          0
+        ],
+        "to": [
+          4,
+          1
+        ],
+        "notation": "將五進一",
+        "explanation": "將五進一——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          4,
+          3
+        ],
+        "to": [
+          6,
+          2
+        ],
+        "notation": "傌五進三",
+        "explanation": "傌五進三——傌踏宮門，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          3,
+          1
+        ],
+        "notation": "將五平四",
+        "explanation": "將五平四——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          3,
+          3
+        ],
+        "to": [
+          1,
+          2
+        ],
+        "notation": "傌六進八",
+        "explanation": "傌六進八——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H28",
+    "title": "臥槽馬・蜂房",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在右宮門口，士、馬層層護衛。紅方炮、傌、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      ".........",
+      ".........",
+      "...a.k..C",
+      ".........",
+      ".........",
+      "....nN...",
+      ".....R...",
+      ".........",
+      "....A....",
+      "...K....."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌四進三」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          5,
+          5
+        ],
+        "to": [
+          6,
+          3
+        ],
+        "notation": "傌四進三",
+        "explanation": "傌四進三——傌踏宮門，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          5
+        ],
+        "to": [
+          5,
+          3
+        ],
+        "notation": "馬五退六",
+        "explanation": "馬五退六——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          5,
+          6
+        ],
+        "to": [
+          5,
+          3
+        ],
+        "notation": "俥四進三",
+        "explanation": "俥四進三——吃掉黑馬，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          5,
+          2
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "將六平五",
+        "explanation": "將六平五——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          5,
+          3
+        ],
+        "to": [
+          5,
+          1
+        ],
+        "notation": "俥四進二",
+        "explanation": "俥四進二——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H29",
+    "title": "雙車錯・驛站",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在右宮深處，士、士層層護衛。紅方炮、俥、俥要連將三步，一步都不能鬆。",
+    "initialBoard": [
+      "...a.k...",
+      "...C.....",
+      ".....a...",
+      ".........",
+      "........R",
+      ".....R...",
+      ".........",
+      ".........",
+      "....A....",
+      "...K....."
+    ],
+    "hints": [
+      "俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+      "畫面會框出要動的紅子——先動俥。",
+      "箭頭會指出落點，這一步的記譜是「俥四進三」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          5,
+          5
+        ],
+        "to": [
+          5,
+          2
+        ],
+        "notation": "俥四進三",
+        "explanation": "俥四進三——吃掉黑士，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          5,
+          0
+        ],
+        "to": [
+          4,
+          0
+        ],
+        "notation": "將六平五",
+        "explanation": "將六平五——黑方被迫如此應將，別無選擇。"
+      },
+      {
+        "side": "red",
+        "from": [
+          5,
+          2
+        ],
+        "to": [
+          4,
+          2
+        ],
+        "notation": "俥四平五",
+        "explanation": "俥四平五——俥壓直線，將軍！黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          0
+        ],
+        "to": [
+          5,
+          0
+        ],
+        "notation": "將五平六",
+        "explanation": "將五平六——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          8,
+          4
+        ],
+        "to": [
+          5,
+          4
+        ],
+        "notation": "俥一平四",
+        "explanation": "俥一平四——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  },
+  {
+    "id": "H30",
+    "title": "棄馬引將・白鶴",
+    "difficulty": "挑戰",
+    "stars": 3,
+    "targetSteps": 3,
+    "goal": "紅方3步連將殺",
+    "description": "黑將在中宮深處，砲、砲、馬層層護衛。紅方傌、傌、俥要連將三步，途中可能要棄子引將，一步都不能鬆。",
+    "initialBoard": [
+      "....k....",
+      ".c.......",
+      "...c.....",
+      "n.N..N...",
+      ".....R...",
+      ".........",
+      ".........",
+      ".........",
+      "....A....",
+      ".....K..."
+    ],
+    "hints": [
+      "傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+      "畫面會框出要動的紅子——先動傌。",
+      "箭頭會指出落點，這一步的記譜是「傌四進六」。"
+    ],
+    "solution": [
+      {
+        "side": "red",
+        "from": [
+          5,
+          3
+        ],
+        "to": [
+          3,
+          2
+        ],
+        "notation": "傌四進六",
+        "explanation": "傌四進六——吃掉黑砲，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          4,
+          0
+        ],
+        "to": [
+          3,
+          0
+        ],
+        "notation": "將五平四",
+        "explanation": "將五平四——黑方試圖化解，但紅方連將不斷，退路越來越窄。"
+      },
+      {
+        "side": "red",
+        "from": [
+          3,
+          2
+        ],
+        "to": [
+          1,
+          1
+        ],
+        "notation": "傌六進八",
+        "explanation": "傌六進八——吃掉黑砲，同時將軍，逼黑方必須應將。"
+      },
+      {
+        "side": "black",
+        "from": [
+          0,
+          3
+        ],
+        "to": [
+          1,
+          1
+        ],
+        "notation": "馬一退二",
+        "explanation": "馬一退二——黑方吃子應將，以為化解，卻仍在紅方連將的殺網之中。"
+      },
+      {
+        "side": "red",
+        "from": [
+          5,
+          4
+        ],
+        "to": [
+          5,
+          0
+        ],
+        "notation": "俥四進四",
+        "explanation": "俥四進四——將軍絕殺！黑將無路可走，破陣成功。"
+      }
+    ]
+  }
+];
+</script>
+<script>
+/* ================= 規則引擎 =================
+   完整規則：馬腳（蹩馬腿）、象眼、炮架、將帥照面（飛將）、
+   不能自送將軍、困斃判負、勝敗判定。 */
+var RED_CHAR={K:"帥",A:"仕",B:"相",N:"傌",R:"俥",C:"炮",P:"兵"};
+var BLACK_CHAR={K:"將",A:"士",B:"象",N:"馬",R:"車",C:"砲",P:"卒"};
+var PIECE_VALUE={K:100,R:9,C:5,N:4,P:2,A:2,B:2};
+var CN_NUM="一二三四五六七八九";
+function inside(x,y){return x>=0&&x<=8&&y>=0&&y<=9;}
+function inPalace(side,x,y){return x>=3&&x<=5&&(side==="black"?(y>=0&&y<=2):(y>=7&&y<=9));}
+function boardMap(pieces){var m={};pieces.forEach(function(p){if(p.alive)m[p.x+","+p.y]=p;});return m;}
+function pseudoMoves(pieces,piece,attack){
+  var m=boardMap(pieces),out=[],x=piece.x,y=piece.y,side=piece.side;
+  function add(nx,ny){
+    if(!inside(nx,ny))return false;
+    var occ=m[nx+","+ny];
+    if(!occ){out.push({x:nx,y:ny});return true;}
+    if(occ.side!==side&&(attack||occ.type!=="K"))out.push({x:nx,y:ny});
+    return false;
+  }
+  var dirs=[[1,0],[-1,0],[0,1],[0,-1]],i,dx,dy,nx,ny;
+  if(piece.type==="K"){
+    for(i=0;i<4;i++){nx=x+dirs[i][0];ny=y+dirs[i][1];if(inPalace(side,nx,ny))add(nx,ny);}
+    var step=side==="black"?1:-1;ny=y+step; /* 飛將：將帥照面 */
+    while(inside(x,ny)){var occ=m[x+","+ny];
+      if(occ){if(occ.type==="K"&&occ.side!==side)out.push({x:x,y:ny});break;}
+      ny+=step;}
+  }else if(piece.type==="A"){
+    [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(function(d){
+      nx=x+d[0];ny=y+d[1];if(inPalace(side,nx,ny))add(nx,ny);});
+  }else if(piece.type==="B"){
+    [[2,2],[2,-2],[-2,2],[-2,-2]].forEach(function(d){
+      nx=x+d[0];ny=y+d[1];
+      if(!inside(nx,ny))return;
+      if(side==="black"&&ny>4)return;       /* 象不過河 */
+      if(side==="red"&&ny<5)return;
+      if(m[(x+d[0]/2)+","+(y+d[1]/2)])return; /* 塞象眼 */
+      add(nx,ny);});
+  }else if(piece.type==="N"){
+    [[1,2,0,1],[-1,2,0,1],[1,-2,0,-1],[-1,-2,0,-1],
+     [2,1,1,0],[2,-1,1,0],[-2,1,-1,0],[-2,-1,-1,0]].forEach(function(d){
+      if(m[(x+d[2])+","+(y+d[3])])return;    /* 蹩馬腿（含反向） */
+      add(x+d[0],y+d[1]);});
+  }else if(piece.type==="R"){
+    for(i=0;i<4;i++){dx=dirs[i][0];dy=dirs[i][1];nx=x+dx;ny=y+dy;
+      while(inside(nx,ny)){if(!add(nx,ny))break;nx+=dx;ny+=dy;}}
+  }else if(piece.type==="C"){
+    for(i=0;i<4;i++){dx=dirs[i][0];dy=dirs[i][1];nx=x+dx;ny=y+dy;var screen=false;
+      while(inside(nx,ny)){var o=m[nx+","+ny];
+        if(!screen){if(!o)out.push({x:nx,y:ny});else screen=true;}
+        else if(o){if(o.side!==side&&(attack||o.type!=="K"))out.push({x:nx,y:ny});break;}
+        nx+=dx;ny+=dy;}}
+  }else if(piece.type==="P"){
+    var fwd=side==="red"?-1:1;
+    add(x,y+fwd);
+    var crossed=side==="red"?y<=4:y>=5;      /* 過河兵可橫走 */
+    if(crossed){add(x-1,y);add(x+1,y);}
+  }
+  return out;
+}
+function findKing(pieces,side){
+  for(var i=0;i<pieces.length;i++)
+    if(pieces[i].alive&&pieces[i].side===side&&pieces[i].type==="K")return pieces[i];
+  return null;
+}
+function inCheck(pieces,side){
+  var k=findKing(pieces,side);if(!k)return true;
+  for(var i=0;i<pieces.length;i++){var p=pieces[i];
+    if(!p.alive||p.side===side)continue;
+    var ms=pseudoMoves(pieces,p,true);
+    for(var j=0;j<ms.length;j++)if(ms[j].x===k.x&&ms[j].y===k.y)return true;}
+  return false;
+}
+function clonePieces(pieces){return pieces.map(function(p){
+  return {id:p.id,side:p.side,type:p.type,x:p.x,y:p.y,alive:p.alive};});}
+function applyMove(pieces,move){
+  var next=clonePieces(pieces);
+  next.forEach(function(p){
+    if(p.alive&&p.x===move.to.x&&p.y===move.to.y&&p.id!==move.pieceId)p.alive=false;
+    if(p.id===move.pieceId){p.x=move.to.x;p.y=move.to.y;}
+  });
+  return next;
+}
+function legalMoves(pieces,side){
+  var out=[],m=boardMap(pieces);
+  pieces.forEach(function(p){
+    if(!p.alive||p.side!==side)return;
+    pseudoMoves(pieces,p,false).forEach(function(t){
+      var mv={pieceId:p.id,side:side,type:p.type,from:{x:p.x,y:p.y},to:t,
+              capture:m[t.x+","+t.y]||null};
+      if(!inCheck(applyMove(pieces,mv),side))out.push(mv); /* 不能自送將軍／照面 */
+    });
+  });
+  return out;
+}
+/* 紅方連將殺搜尋：每著必須將軍，恰好 n 步絕殺 */
+function mateMoves(pieces,n){
+  var res=[];
+  legalMoves(pieces,"red").forEach(function(mv){
+    var after=applyMove(pieces,mv);
+    if(!inCheck(after,"black"))return;
+    var replies=legalMoves(after,"black");
+    if(n===1){if(replies.length===0)res.push({move:mv,after:after,replies:replies});}
+    else if(replies.length>0&&replies.every(function(rm){
+        return mateMoves(applyMove(after,rm),n-1).length>0;}))
+      res.push({move:mv,after:after,replies:replies});
+  });
+  return res;
+}
+function mateWithin(pieces,n){
+  for(var k=1;k<=n;k++){var r=mateMoves(pieces,k);if(r.length)return r;}
+  return [];
+}
+/* 黑方應將後，紅方是否仍能在 remaining 步內連將殺 */
+function canForceAfterBlack(pieces,remaining){
+  if(remaining<1)return false;
+  var replies=legalMoves(pieces,"black");
+  if(!replies.length)return false;
+  return replies.every(function(rm){
+    return mateWithin(applyMove(pieces,rm),remaining).length>0;});
+}
+function notation(pieces,move){
+  var side=move.side,x=move.from.x,y=move.from.y,nx=move.to.x,ny=move.to.y;
+  var name=(side==="red"?RED_CHAR:BLACK_CHAR)[move.type];
+  var same=pieces.filter(function(p){return p.alive&&p.side===side&&
+    p.type===move.type&&p.x===x;});
+  var head;
+  if(same.length>1){
+    var ys=same.map(function(p){return p.y;});
+    var front=side==="red"?y===Math.min.apply(null,ys):y===Math.max.apply(null,ys);
+    head=(front?"前":"後")+name;
+  }else{
+    head=name+CN_NUM[(side==="red"?9-x:x+1)-1];
+  }
+  if(ny===y)return head+"平"+CN_NUM[(side==="red"?9-nx:nx+1)-1];
+  var forward=side==="red"?ny<y:ny>y;
+  var verb=forward?"進":"退";
+  if("NAB".indexOf(move.type)>=0)
+    return head+verb+CN_NUM[(side==="red"?9-nx:nx+1)-1];
+  return head+verb+CN_NUM[Math.abs(ny-y)-1];
+}
+function parseBoard(rows){
+  var pieces=[],id=0;
+  rows.forEach(function(row,y){
+    row.split("").forEach(function(ch,x){
+      if(ch===".")return;
+      pieces.push({id:id++,side:ch===ch.toUpperCase()?"red":"black",
+        type:ch.toUpperCase(),x:x,y:y,alive:true});
+    });
+  });
+  return pieces;
+}
+
+/* ================= 遊戲狀態 ================= */
+var $=function(id){return document.getElementById(id);};
+var drawn=[],stage=0,solved=[false,false,false];
+var level=null,pieces=[],selected=null,legalForSelected=[];
+var turn="red",redMoves=0,log=[],snapshots=[],hintStage=0,hintedId=null,hintArrow=null;
+var lastMove=null,mode="play",pbPly=0,pbTimer=null,soundOn=true,deviated=false,gameToken=0;
+var IDEA={R:"俥的威力在直線，先看哪一條線能壓住黑將的退路。",
+  C:"炮要隔山打，先數清楚炮架在哪裡，再決定落點。",
+  N:"傌走日字，先確認馬腳有沒有被塞住，再找將軍的位置。",
+  P:"小兵過河賽俥，貼身將軍最難躲，看看兵能逼到哪裡。",
+  K:"帥與將不能照面，這條規則本身就是武器。",
+  A:"仕守宮門，位置一換，整條線就通了。",
+  B:"相守中路，位置一換，整條線就通了。"};
+
+function drawSet(avoidIds){
+  var next=[];
+  ["入門","進階","挑戰"].forEach(function(diff){
+    var pool=LEVELS.filter(function(l){return l.difficulty===diff;});
+    var pick=pool[Math.floor(Math.random()*pool.length)];
+    var guard=0;
+    while(avoidIds&&avoidIds.indexOf(pick.id)>=0&&guard++<20)
+      pick=pool[Math.floor(Math.random()*pool.length)];
+    next.push(pick);
+  });
+  return next;
+}
+function loadLevel(idx){
+  gameToken++;
+  stage=idx;level=drawn[idx];
+  pieces=parseBoard(level.initialBoard);
+  selected=null;legalForSelected=[];turn="red";redMoves=0;log=[];snapshots=[];
+  hintStage=0;hintedId=null;hintArrow=null;lastMove=null;mode="play";deviated=false;
+  stopAuto();$("playbackBox").classList.remove("on");
+  setMainControls(true);
+  $("levelChip").textContent="第 "+(idx+1)+" / 3 關";
+  $("diffChip").textContent=level.difficulty+"・"+level.id;
+  $("stars").textContent="★★★".slice(0,level.stars)+"☆☆☆".slice(0,3-level.stars);
+  $("goalChip").textContent="目標："+level.goal;
+  $("levelTitle").textContent=level.title;
+  $("levelDesc").textContent=level.description;
+  updateStages();updateStatus();renderAll();updateHintBtn();
+  setMessage("紅方先行，目標 <b>"+level.targetSteps+" 步連將殺</b>。點選一枚紅子，再點亮起的圓點落子。","");
+  $("undoBtn").classList.remove("pulse");
+}
+function updateStages(){
+  var names=["入門","進階","挑戰"];
+  for(var i=0;i<3;i++){var b=$("stage"+i);
+    b.innerHTML="<span class='st'>"+(solved[i]?"✓ ":"")+names[i]+"</span>"+
+      "★★★".slice(0,i+1);
+    b.className="stage-btn"+(i===stage?" current":"")+(solved[i]?" solved":"");
+    b.setAttribute("aria-label","第"+(i+1)+"關 "+names[i]+(solved[i]?" 已破陣":""));
+  }
+}
+function updateStatus(){
+  $("turnStat").textContent=mode==="playback"?"播放中":
+    turn==="red"?"紅方":turn==="black"?"黑方":"結束";
+  $("roundStat").textContent=String(redMoves+1);
+  $("stepStat").textContent=redMoves+" 步";
+  $("undoBtn").disabled=mode==="playback"||snapshots.length===0||turn==="black";
+}
+function setMessage(html,kind){
+  var m=$("message");m.innerHTML=html;
+  m.className="message"+(kind?" "+kind:"");
+}
+function setMainControls(on){
+  ["undoBtn","restartBtn","hintBtn","solutionBtn","nextBtn","newSetBtn"]
+    .forEach(function(id){$(id).disabled=!on;});
+  if(on)updateStatus();
+}
+function updateHintBtn(){
+  $("hintBtn").textContent=hintStage===0?"💡 提示一":
+    hintStage===1?"💡 提示二":hintStage===2?"💡 提示三":"💡 重新提示";
+}
+
+/* ================= 棋盤繪製 ================= */
+function gx(x){return 80+92.5*x;}       /* 棋盤座標（viewBox 900x1000，四周留白避免邊子被裁切） */
+function gy(y){return 83.75+92.5*y;}
+function px(x){return gx(x)/9;}         /* 百分比 left */
+function py(y){return gy(y)/10;}        /* 百分比 top */
+function drawBoardSvg(){
+  var s="",stroke="#8a6a35";
+  function line(x1,y1,x2,y2,w){
+    s+='<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+stroke+'" stroke-width="'+(w||3)+'"/>';
+  }
+  s+='<rect x="42" y="46" width="816" height="908" rx="18" fill="none" stroke="'+stroke+'" stroke-width="5"/>';
+  for(var y=0;y<10;y++)line(gx(0),gy(y),gx(8),gy(y));
+  for(var x=0;x<9;x++){
+    if(x===0||x===8)line(gx(x),gy(0),gx(x),gy(9));
+    else{line(gx(x),gy(0),gx(x),gy(4));line(gx(x),gy(5),gx(x),gy(9));}
+  }
+  line(gx(3),gy(0),gx(5),gy(2));line(gx(5),gy(0),gx(3),gy(2));
+  line(gx(3),gy(7),gx(5),gy(9));line(gx(5),gy(7),gx(3),gy(9));
+  var marks=[[1,2],[7,2],[1,7],[7,7],[0,3],[2,3],[4,3],[6,3],[8,3],
+             [0,6],[2,6],[4,6],[6,6],[8,6]];
+  marks.forEach(function(pt){
+    var cx=gx(pt[0]),cy=gy(pt[1]),g=11,l=20;
+    [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(d){
+      if(pt[0]===0&&d[0]<0)return;if(pt[0]===8&&d[0]>0)return;
+      s+='<path d="M '+(cx+d[0]*g)+' '+(cy+d[1]*(g+l))+' L '+(cx+d[0]*g)+' '+(cy+d[1]*g)+
+         ' L '+(cx+d[0]*(g+l))+' '+(cy+d[1]*g)+'" fill="none" stroke="'+stroke+'" stroke-width="3"/>';
+    });
+  });
+  s+='<text class="river" x="262" y="'+(gy(4)+71)+'" font-size="70" text-anchor="middle">楚 河</text>';
+  s+='<text class="river" x="638" y="'+(gy(4)+71)+'" font-size="70" text-anchor="middle">漢 界</text>';
+  $("boardSvg").innerHTML=s;
+}
+var pieceEls={};
+function renderPieces(){
+  var layer=$("pieceLayer"),seen={};
+  pieces.forEach(function(p){
+    seen[p.id]=true;
+    var el=pieceEls[p.id];
+    if(!el){el=document.createElement("div");pieceEls[p.id]=el;layer.appendChild(el);}
+    el.className="piece "+p.side+(selected&&selected.id===p.id?" selected":"")+
+      (hintedId===p.id?" hinted":"")+(p.alive?"":" gone");
+    el.textContent=(p.side==="red"?RED_CHAR:BLACK_CHAR)[p.type];
+    el.style.left=px(p.x)+"%";el.style.top=py(p.y)+"%";
+  });
+  Object.keys(pieceEls).forEach(function(id){
+    if(!seen[id]){pieceEls[id].remove();delete pieceEls[id];}});
+}
+function renderMarks(){
+  var layer=$("markLayer");layer.innerHTML="";
+  if(lastMove){
+    [lastMove.from,lastMove.to].forEach(function(pt){
+      var d=document.createElement("div");d.className="last-mark";
+      d.style.left=px(pt.x)+"%";d.style.top=py(pt.y)+"%";
+      d.innerHTML="<i></i><i></i><i></i><i></i>";layer.appendChild(d);
+    });
+  }
+  var dots=$("dotLayer");dots.innerHTML="";
+  if(selected){
+    legalForSelected.forEach(function(mv){
+      var d=document.createElement("div");
+      d.className=mv.capture?"capture-ring":"dot";
+      d.style.left=px(mv.to.x)+"%";d.style.top=py(mv.to.y)+"%";
+      dots.appendChild(d);
+    });
+  }
+  var svg=$("arrowSvg");
+  if(hintArrow){
+    var x1=gx(hintArrow.from.x),y1=gy(hintArrow.from.y),
+        x2=gx(hintArrow.to.x),y2=gy(hintArrow.to.y);
+    var ang=Math.atan2(y2-y1,x2-x1),hx=x2-Math.cos(ang)*52,hy=y2-Math.sin(ang)*52;
+    svg.innerHTML='<defs><marker id="ah" markerWidth="10" markerHeight="10" refX="6" refY="3" orient="auto">'+
+      '<path d="M0,0 L7,3 L0,6 Z" fill="#0e7a66"/></marker></defs>'+
+      '<line x1="'+x1+'" y1="'+y1+'" x2="'+hx+'" y2="'+hy+
+      '" stroke="#0e7a66" stroke-width="13" stroke-linecap="round" marker-end="url(#ah)" opacity="0.9"/>';
+  }else svg.innerHTML="";
+}
+function renderRecord(){
+  var box=$("recordBox");
+  if(!log.length){box.innerHTML='<span class="empty">尚未落子，紅方先行。</span>';return;}
+  var html="<ol>";
+  for(var i=0;i<log.length;i+=2)
+    html+="<li>紅："+log[i]+(log[i+1]?"　黑："+log[i+1]:"")+"</li>";
+  box.innerHTML=html+"</ol>";
+}
+function renderCells(){
+  var m=boardMap(pieces);
+  document.querySelectorAll(".cell").forEach(function(c){
+    var x=+c.dataset.x,y=+c.dataset.y,p=m[x+","+y];
+    c.setAttribute("aria-label","第"+(9-x)+"路"+
+      (p?(" "+(p.side==="red"?"紅":"黑")+(p.side==="red"?RED_CHAR:BLACK_CHAR)[p.type]):" 空位"));
+  });
+}
+function renderAll(){renderPieces();renderMarks();renderRecord();renderCells();}
+
+/* ================= 音效與特效 ================= */
+var audioCtx=null;
+function beep(freq,dur,type,delay){
+  if(!soundOn)return;
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended")audioCtx.resume();
+    var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type=type||"sine";o.frequency.value=freq;
+    var t=audioCtx.currentTime+(delay||0);
+    g.gain.setValueAtTime(0.16,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+dur);
+  }catch(e){}
+}
+function soundMove(capture,check){
+  if(capture){beep(180,0.16,"triangle");beep(90,0.2,"sine",0.02);}
+  else beep(520,0.09,"triangle");
+  if(check){beep(880,0.18,"sine",0.1);beep(1174,0.22,"sine",0.22);}
+}
+function flashCheck(){
+  var f=$("checkFlash");f.classList.remove("show");
+  void f.offsetWidth;f.classList.add("show");
+}
+function confetti(){
+  var board=$("board"),colors=["#c62828","#e9a13b","#0e7a66","#2b6cb0","#b83280"];
+  for(var i=0;i<44;i++){
+    var d=document.createElement("div");d.className="confetti";
+    d.style.left=(4+Math.random()*92)+"%";
+    d.style.background=colors[i%colors.length];
+    d.style.animationDelay=(Math.random()*0.7)+"s";
+    board.appendChild(d);
+    (function(el){setTimeout(function(){el.remove();},3600);})(d);
+  }
+}
+
+/* ================= 對弈流程 ================= */
+function onCell(x,y){
+  if(mode!=="play"||turn!=="red")return;
+  var m=boardMap(pieces),p=m[x+","+y];
+  if(selected){
+    var mv=null;
+    legalForSelected.forEach(function(c){if(c.to.x===x&&c.to.y===y)mv=c;});
+    if(mv){playerMove(mv);return;}
+  }
+  if(p&&p.side==="red"){
+    selected=p;legalForSelected=legalMoves(pieces,"red")
+      .filter(function(c){return c.pieceId===p.id;});
+    beep(660,0.06,"triangle");
+    setMessage("已選紅"+RED_CHAR[p.type]+"，點亮起的圓點落子；紅圈表示可以吃子。","");
+  }else{
+    selected=null;legalForSelected=[];
+  }
+  renderAll();
+}
+function playerMove(mv){
+  snapshots.push({pieces:clonePieces(pieces),redMoves:redMoves,
+    log:log.slice(),deviated:deviated,lastMove:lastMove});
+  var nota=notation(pieces,mv);
+  pieces=applyMove(pieces,mv);
+  log.push(nota);redMoves++;lastMove=mv;
+  selected=null;legalForSelected=[];hintStage=0;hintedId=null;hintArrow=null;
+  updateHintBtn();
+  var check=inCheck(pieces,"black");
+  soundMove(!!mv.capture,check);
+  if(check)flashCheck();
+  var blackLegal=legalMoves(pieces,"black");
+  renderAll();
+  if(blackLegal.length===0){
+    turn="over";solved[stage]=true;updateStages();updateStatus();
+    var within=redMoves<=level.targetSteps;
+    setMessage(check?
+      "<b>"+nota+"——將軍絕殺！</b>黑將無路可走，破陣成功"+
+        (within?"，正好 "+redMoves+" 步！":"（用了 "+redMoves+" 步，目標 "+level.targetSteps+" 步）"):
+      "<b>"+nota+"——黑方困斃！</b>黑方無子可動，依規則判負，破陣成功！","good");
+    beep(784,0.2,"sine",0.1);beep(988,0.2,"sine",0.28);beep(1318,0.34,"sine",0.46);
+    confetti();
+    var tk=gameToken;setTimeout(function(){if(tk===gameToken&&turn==="over")showWinModal(within,check);},1000);
+    return;
+  }
+  turn="black";updateStatus();
+  setMessage("紅方 <b>"+nota+"</b>"+(check?"，將軍！":"。")+"黑方思考應對中…","");
+  var tk2=gameToken;setTimeout(function(){if(tk2===gameToken)blackMove();},680);
+}
+function chooseBlackMove(onTrack,remaining){
+  var replies=legalMoves(pieces,"black");
+  var best=null,bestScore=-1e9;
+  replies.forEach(function(rm){
+    var after=applyMove(pieces,rm),score=Math.random()*0.4;
+    if(rm.capture)score+=PIECE_VALUE[rm.capture.type]*(onTrack?1.5:3);
+    if(rm.type==="K")score+=1;
+    if(!onTrack){
+      /* 化解著法：避開紅方連將殺、吃掉進攻子、反將 */
+      if(mateWithin(after,Math.max(1,remaining)).length)score-=100;
+      if(mateWithin(after,1).length)score-=60;
+      if(inCheck(after,"red"))score+=4;
+      score-=legalMoves(after,"red").length*0.08;
+    }
+    if(score>bestScore){bestScore=score;best=rm;}
+  });
+  return best;
+}
+function blackMove(){
+  if(mode!=="play")return;
+  var remaining=level.targetSteps-redMoves;
+  var wasCheck=inCheck(pieces,"black");
+  var onTrack=wasCheck&&remaining>=1&&canForceAfterBlack(pieces,remaining);
+  var mv=chooseBlackMove(onTrack,remaining);
+  var nota=notation(pieces,mv);
+  pieces=applyMove(pieces,mv);
+  log.push(nota);lastMove=mv;
+  var redCheck=inCheck(pieces,"red");
+  soundMove(!!mv.capture,redCheck);
+  if(redCheck)flashCheck();
+  renderAll();
+  var redLegal=legalMoves(pieces,"red");
+  if(redLegal.length===0){
+    turn="over";updateStatus();
+    setMessage("<b>黑方 "+nota+(redCheck?"——紅方被將死！":"——紅方困斃！")+
+      "</b>按「悔棋」退回重走，或「重新開始」再試一次。","warn");
+    $("undoBtn").classList.add("pulse");
+    return;
+  }
+  turn="red";deviated=!onTrack;updateStatus();
+  if(onTrack){
+    $("undoBtn").classList.remove("pulse");
+    setMessage("黑方 <b>"+nota+"</b> 應將。走對了！還剩 <b>"+remaining+
+      " 步</b>，請繼續連將。"+(redCheck?"注意：黑方反將，先解將！":""),"good");
+  }else{
+    $("undoBtn").classList.add("pulse");
+    var why=!wasCheck?"這一著沒有將軍，連將中斷了。":
+      remaining<1?"已超過目標步數。":"黑方找到化解著法。";
+    setMessage("<b>這步被化解了：</b>黑方 <b>"+nota+"</b>。"+why+
+      "按「<b>悔棋</b>」退回重走，或繼續試、看提示。"+
+      (redCheck?"另外黑方正在將軍，先解將！":""),"warn");
+  }
+}
+function undo(){
+  if(mode!=="play"||turn==="black"||!snapshots.length)return;
+  var s=snapshots.pop();
+  pieces=s.pieces;redMoves=s.redMoves;log=s.log;deviated=s.deviated;
+  lastMove=s.lastMove;selected=null;legalForSelected=[];
+  hintStage=0;hintedId=null;hintArrow=null;turn="red";
+  updateHintBtn();updateStatus();renderAll();
+  $("undoBtn").classList.remove("pulse");
+  setMessage("已退回一步。重新想想：哪一著能連將逼死黑將？","");
+  beep(440,0.09,"triangle");
+}
+function expectedMove(){
+  var remaining=level.targetSteps-redMoves;
+  var opts=remaining>=1?mateWithin(pieces,remaining):[];
+  if(!opts.length)opts=mateWithin(pieces,3);
+  return opts.length?opts[0].move:null;
+}
+function showHint(){
+  if(mode!=="play"||turn!=="red")return;
+  var mv=expectedMove();
+  if(!mv){
+    setMessage("<b>目前局面已偏離殺網</b>，三步內找不到連將殺。建議按「悔棋」退回，再用提示。","warn");
+    $("undoBtn").classList.add("pulse");
+    return;
+  }
+  hintStage=hintStage>=3?1:hintStage+1;
+  var firstStep=redMoves===0;
+  if(hintStage===1){
+    hintedId=null;hintArrow=null;
+    setMessage("<b>提示一（思路）：</b>"+(firstStep?level.hints[0]:IDEA[mv.type]),"");
+  }else if(hintStage===2){
+    hintedId=mv.pieceId;hintArrow=null;
+    setMessage("<b>提示二（動哪子）：</b>"+(firstStep?level.hints[1]:
+      "畫面已框出要動的紅子——先動紅"+RED_CHAR[mv.type]+"。"),"");
+  }else{
+    hintedId=mv.pieceId;hintArrow=mv;
+    setMessage("<b>提示三（落點）：</b>"+(firstStep?level.hints[2]:
+      "箭頭指出落點，這一步的記譜是「"+notation(pieces,mv)+"」。"),"");
+  }
+  beep(740,0.1,"sine");
+  updateHintBtn();renderAll();
+}
+
+/* ================= 公佈解法播放 ================= */
+function startPlayback(){
+  mode="playback";pbPly=0;selected=null;legalForSelected=[];
+  hintedId=null;hintArrow=null;lastMove=null;
+  pieces=parseBoard(level.initialBoard);log=[];redMoves=0;
+  setMainControls(false);
+  $("playbackBox").classList.add("on");
+  updateStatus();renderAll();updatePlayback();
+  setMessage("<b>解法播放：</b>"+level.description+"按「下一步」逐步看正解。","");
+}
+function updatePlayback(){
+  $("playbackProgress").textContent="第 "+pbPly+" / "+level.solution.length+" 著";
+  $("pbPrev").disabled=pbPly===0;
+  $("pbNext").disabled=pbPly>=level.solution.length;
+}
+function playbackTo(ply){
+  pieces=parseBoard(level.initialBoard);log=[];lastMove=null;redMoves=0;
+  for(var i=0;i<ply;i++){
+    var s=level.solution[i],m=boardMap(pieces),p=m[s.from[0]+","+s.from[1]];
+    var mv={pieceId:p.id,side:s.side,type:p.type,
+      from:{x:s.from[0],y:s.from[1]},to:{x:s.to[0],y:s.to[1]},
+      capture:m[s.to[0]+","+s.to[1]]||null};
+    pieces=applyMove(pieces,mv);lastMove=mv;log.push(s.notation);
+    if(s.side==="red")redMoves++;
+  }
+  pbPly=ply;renderAll();updateStatus();updatePlayback();
+  if(ply===0){
+    setMessage("<b>解法播放：</b>回到開局，按「下一步」逐步看正解。","");
+  }else{
+    var cur=level.solution[ply-1];
+    setMessage("<b>第 "+ply+" 著（"+(cur.side==="red"?"紅":"黑")+"）：</b>"+
+      cur.explanation,ply===level.solution.length?"good":"");
+    if(cur.side==="red")flashCheck();
+  }
+}
+function stopAuto(){
+  if(pbTimer){clearInterval(pbTimer);pbTimer=null;}
+  var b=$("pbAuto");if(b)b.textContent="▶ 自動播放";
+}
+function exitPlayback(){
+  stopAuto();loadLevel(stage);
+  setMessage("已結束播放，回到開局。換你自己走一次：紅方 "+
+    level.targetSteps+" 步連將殺。","");
+}
+
+/* ================= 彈窗 ================= */
+function showModal(html,buttons){
+  var box=$("modalBox");
+  box.innerHTML=html;
+  var row=document.createElement("div");
+  row.className="row"+(buttons.length===1?" one":"");
+  buttons.forEach(function(b){
+    var btn=document.createElement("button");
+    btn.className="big-btn"+(b.primary?" primary":"");
+    btn.textContent=b.label;btn.type="button";
+    btn.onclick=function(){hideModal();if(b.fn)b.fn();};
+    row.appendChild(btn);
+  });
+  box.appendChild(row);
+  $("modalBack").classList.add("on");
+}
+function hideModal(){$("modalBack").classList.remove("on");}
+function showWinModal(within,check){
+  if(mode!=="play")return;
+  var last=stage===2;
+  showModal('<div class="big-emoji">🏆</div><h2>破陣成功！</h2><p>'+
+    level.title+"<br>"+(check?"將軍絕殺":"黑方困斃")+"，用了 "+redMoves+" 步"+
+    (within?"，達成目標！":"（目標 "+level.targetSteps+" 步）")+"</p>",
+    [{label:last?"看總結 ▶":"下一關 ▶",primary:true,fn:nextLevel},
+     {label:"檢視棋盤",fn:null}]);
+}
+function nextLevel(){
+  if(stage<2){loadLevel(stage+1);return;}
+  var count=solved.filter(Boolean).length;
+  showModal('<div class="big-emoji">'+(count===3?"👑":"🎉")+'</div><h2>三關挑戰完成</h2><p>'+
+    "入門、進階、挑戰各抽一關，你破了 <b>"+count+" / 3</b> 關。<br>"+
+    (count===3?"三關全破，棋力驚人！":"沒破的關卡可以回頭再試，或換一組新題。")+"</p>",
+    [{label:"🎲 再抽三關",primary:true,fn:newSet},
+     {label:"回到第一關",fn:function(){loadLevel(0);}}]);
+}
+function newSet(){
+  var avoid=drawn.map(function(l){return l.id;});
+  drawn=drawSet(avoid);solved=[false,false,false];
+  loadLevel(0);
+}
+
+/* ================= 初始化 ================= */
+function init(){
+  drawBoardSvg();
+  var cellLayer=$("cellLayer");
+  for(var y=0;y<10;y++)for(var x=0;x<9;x++){
+    var c=document.createElement("button");
+    c.className="cell";c.type="button";
+    c.dataset.x=x;c.dataset.y=y;
+    c.style.left=px(x)+"%";c.style.top=py(y)+"%";
+    (function(cx,cy){c.onclick=function(){onCell(cx,cy);};})(x,y);
+    cellLayer.appendChild(c);
+  }
+  for(var i=0;i<3;i++)(function(idx){
+    $("stage"+idx).onclick=function(){if(mode==="play")loadLevel(idx);};
+  })(i);
+  $("undoBtn").onclick=undo;
+  $("restartBtn").onclick=function(){loadLevel(stage);};
+  $("hintBtn").onclick=showHint;
+  $("solutionBtn").onclick=function(){
+    if(mode!=="play")return;
+    showModal('<div class="big-emoji">📖</div><h2>公佈解法？</h2>'+
+      "<p>公佈後會從開局逐步播放正解與解說，目前的棋局會重置。<br>確定要看嗎？</p>",
+      [{label:"確定公佈",primary:true,fn:startPlayback},
+       {label:"再想想",fn:null}]);
+  };
+  $("nextBtn").onclick=function(){if(mode==="play")nextLevel();};
+  $("newSetBtn").onclick=function(){if(mode==="play")newSet();};
+  $("pbNext").onclick=function(){
+    if(pbPly<level.solution.length){playbackTo(pbPly+1);soundMove(false,pbPly%2===1);}};
+  $("pbPrev").onclick=function(){if(pbPly>0)playbackTo(pbPly-1);};
+  $("pbAuto").onclick=function(){
+    if(pbTimer){stopAuto();return;}
+    if(pbPly>=level.solution.length)playbackTo(0);
+    $("pbAuto").textContent="⏸ 停止自動";
+    pbTimer=setInterval(function(){
+      if(pbPly>=level.solution.length){stopAuto();return;}
+      playbackTo(pbPly+1);
+      if(pbPly>=level.solution.length)stopAuto();
+    },1900);
+  };
+  $("pbExit").onclick=exitPlayback;
+  $("soundBtn").onclick=function(){
+    soundOn=!soundOn;
+    $("soundBtn").textContent=soundOn?"🔊":"🔇";
+    if(soundOn)beep(660,0.1,"sine");
+  };
+  drawn=drawSet(null);
+  loadLevel(0);
+}
+init();
+</script>
+</body>
+</html>
